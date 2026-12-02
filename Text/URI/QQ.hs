@@ -35,6 +35,7 @@ import qualified Data.Text as T
 import Language.Haskell.TH.Lib (appE, viewP)
 import Language.Haskell.TH.Quote (QuasiQuoter (..))
 import Language.Haskell.TH.Syntax (Lift (..))
+
 import Text.URI.Parser.Text
 import Text.URI.Types
 
