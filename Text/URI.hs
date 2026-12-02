@@ -73,6 +73,7 @@ import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Maybe (isJust, isNothing)
+
 import Text.URI.Parser.ByteString
 import Text.URI.Parser.Text
 import Text.URI.Render

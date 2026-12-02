@@ -6,6 +6,7 @@
 module Text.QQSpec (spec) where
 
 import Test.Hspec
+
 import Text.URI
 import Text.URI.QQ qualified as QQ
 

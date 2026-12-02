@@ -9,6 +9,7 @@ import Data.String (IsString (..))
 import Data.Text (Text)
 import Data.Void
 import Text.Megaparsec
+
 import Text.URI (URI)
 import Text.URI qualified as URI
 
@@ -26,8 +27,9 @@ main =
 -- Helpers
 
 -- | Test 'URI' as a polymorphic string.
-turiStr :: (IsString a) => a
-turiStr = "https://mark:secret@github.com:443/mrkkrp/modern-uri?foo=bar#fragment"
+turiStr :: IsString a => a
+turiStr =
+  "https://mark:secret@github.com:443/mrkkrp/modern-uri?foo=bar#fragment"
 
 -- | Test 'URI' in parsed form.
 turi :: URI
