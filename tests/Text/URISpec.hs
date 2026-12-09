@@ -6,6 +6,7 @@ module Text.URISpec (spec) where
 import Control.Exception (SomeException, throwIO)
 import Control.Monad
 import Data.ByteString (ByteString)
+import Data.ByteString.Char8 qualified as B8
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
@@ -17,6 +18,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Void
 import Test.Hspec
 import Test.Hspec.Megaparsec
+import Test.Hspec.QuickCheck (modifyMaxSuccess)
 import Test.QuickCheck
 import Text.Megaparsec
 
@@ -75,6 +77,30 @@ spec = do
     it "accepts valid URIs" $ do
       uri <- mkTestURI
       URI.mkURIBs testURI `shouldReturn` uri
+    it "rejects invalid URIs" $ do
+      let e =
+            err 0 . mconcat $
+              [ utok 0xd1,
+                etok 35,
+                etok 47,
+                etoks "//",
+                etok 63,
+                elabel "ASCII alpha character",
+                elabel "path piece",
+                eeof
+              ]
+          b =
+            ParseErrorBundle
+              { bundleErrors = e :| [],
+                bundlePosState = initialPosState s
+              }
+          s = TE.encodeUtf8 "что-то"
+      URI.mkURIBs s `shouldThrow` (== URI.ParseExceptionBs b)
+  describe "parser and parserBs" $
+    modifyMaxSuccess (const 10000) $
+      it "agree on what looks like a URI reference" $
+        forAll uriLike $ \s ->
+          (URI.mkURI s :: Maybe URI) `shouldBe` URI.mkURIBs (TE.encodeUtf8 s)
   describe "emptyURI" $ do
     it "parsing of empty input produces emptyURI" $
       URI.mkURI "" `shouldReturn` URI.emptyURI
@@ -317,6 +343,77 @@ spec = do
                 elabel ("port number from 0 to " <> show (maxBound :: Word))
               ]
           )
+  describe "parseBs" $ do
+    it "rejects Unicode in scheme" $
+      parse uripBs "" (TE.encodeUtf8 "что:something")
+        `shouldFailWith` err
+          0
+          ( mconcat
+              [ utok 0xd1,
+                etok 35,
+                etok 47,
+                etoks "//",
+                etok 63,
+                elabel "ASCII alpha character",
+                elabel "path piece",
+                eeof
+              ]
+          )
+    it "rejects Unicode in host" $
+      parse uripBs "" (TE.encodeUtf8 "https://юникод.рф")
+        `shouldFailWith` err
+          8
+          ( mconcat
+              [ utok 0xd1,
+                etok 35,
+                etok 37,
+                etok 46,
+                etok 47,
+                etok 58,
+                etok 63,
+                etok 91,
+                elabel "unreserved character",
+                elabel "username",
+                eeof
+              ]
+          )
+    it "rejects Unicode in path" $
+      parse uripBs "" (TE.encodeUtf8 "https://github.com/марк")
+        `shouldFailWith` err
+          19
+          ( mconcat
+              [ utok 0xd0,
+                etok 35,
+                etok 47,
+                etok 63,
+                elabel "path piece",
+                eeof
+              ]
+          )
+    it "treats gracefully percent-encoded sequences that are not UTF-8" $
+      parse uripBs "" "https://foo%f0bar"
+        `shouldFailWith` err
+          8
+          ( mconcat
+              [ utoks "foo%f0bar",
+                etok 37,
+                etok 45,
+                etok 46,
+                elabel "unreserved character",
+                elabel "host that can be decoded as UTF-8"
+              ]
+          )
+    it "rejects ports that do not fit in Word" $ do
+      let port = show (toInteger (maxBound :: Word) + 1)
+      parse uripBs "" ("http://a:" <> B8.pack port <> "/")
+        `shouldFailWith` err
+          9
+          ( mconcat
+              [ utoks (B8.pack port),
+                elabel "digit",
+                elabel ("port number from 0 to " <> show (maxBound :: Word))
+              ]
+          )
   describe "render" $ do
     it "sort of works" $
       fmap URI.render mkTestURI `shouldReturn` testURI
@@ -393,20 +490,113 @@ parsing mk = do
     forM_ ["104.155.144.4.sslip.io", "1.2.3.4-foo.example", "1.2.3.45x"] $
       \h -> do
         host <- URI.mkHost h
-        uri <- either throwIO return (mk ("http://" <> h <> "/"))
+        uri <- parsed (mk ("http://" <> h <> "/"))
         uriAuthority uri
           `shouldBe` Right (URI.Authority Nothing host Nothing)
         uriPath uri `shouldBe` Nothing
+  it "parses IPv6 literals"
+    $ forM_
+      [ "[0123:4567:89ab:cdef:0:0:0:0]",
+        "[0123::4567:89ab]",
+        "[::0123:4567:89ab]",
+        "[0123:4567:89ab::]",
+        "[::1]"
+      ]
+    $ \h -> do
+      host <- URI.mkHost h
+      uri <- parsed (mk ("http://" <> h <> ":80/"))
+      fmap URI.authHost (uriAuthority uri) `shouldBe` Right host
+  it "rejects invalid IPv6 literals"
+    $ forM_
+      [ "[0123:4567:89ab]",
+        "[0123::4567:89ab::]",
+        "[1:2:3:4:5:6:7:8:9]"
+      ]
+    $ \h -> mk ("http://" <> h <> "/") `shouldSatisfy` isLeft
+  it "parses IP future literals" $
+    forM_ ["[va.something]", "[v1.123-456]"] $ \h -> do
+      host <- URI.mkHost h
+      uri <- parsed (mk ("http://" <> h <> "/"))
+      fmap URI.authHost (uriAuthority uri) `shouldBe` Right host
+  it "rejects invalid IP future literals" $
+    mk "http://[vv.something]/" `shouldSatisfy` isLeft
+  it "decodes percent-encoding in upper and lower case" $ do
+    uri <- parsed (mk "http://a/%C3%A9%c3%a9")
+    piece <- URI.mkPathPiece "éé"
+    uriPath uri `shouldBe` Just (False, piece :| [])
+  it "rejects percent-encoded sequences that are not UTF-8"
+    $ forM_
+      [ "http://caf%C3@example.com/",
+        "http://user:caf%C3@example.com/",
+        "http://caf%C3/",
+        "http://example.com/caf%C3",
+        "http://example.com/?caf%C3",
+        "http://example.com/?q=caf%C3",
+        "http://example.com/#caf%C3"
+      ]
+    $ \s -> mk s `shouldSatisfy` isLeft
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
     mk "http://@example.com/" `shouldSatisfy` isLeft
   it "accepts the greatest port that fits in Word" $ do
     let port = show (maxBound :: Word)
-    uri <- either throwIO return (mk ("http://a:" <> T.pack port))
+    uri <- parsed (mk ("http://a:" <> T.pack port))
     fmap URI.authPort (uriAuthority uri) `shouldBe` Right (Just maxBound)
   it "rejects ports that do not fit in Word" $ do
     let port = show (toInteger (maxBound :: Word) + 1)
     mk ("http://a:" <> T.pack port) `shouldSatisfy` isLeft
+  where
+    parsed = either throwIO return
+
+-- | Text that looks like a URI reference, made of the pieces that the
+-- parsers tell apart.
+uriLike :: Gen Text
+uriLike = do
+  scheme <- elements ["", "http:", "a+b.c-d:"]
+  authority <- oneof [pure "", ("//" <>) <$> rest]
+  (\x -> scheme <> authority <> x) <$> rest
+  where
+    rest = scale (`div` 4) (T.concat <$> listOf (elements pieces))
+    pieces =
+      [ "http:",
+        "a+b.c-d:",
+        "//",
+        "/",
+        "?",
+        "#",
+        "&",
+        "=",
+        "@",
+        ":",
+        ".",
+        "..",
+        "-",
+        "_",
+        "~",
+        "+",
+        "!",
+        "'",
+        "[",
+        "]",
+        "::",
+        "v1.",
+        "0",
+        "1",
+        "255",
+        "256",
+        "1.2.3.4",
+        "99999999999999999999",
+        "a",
+        "Z",
+        "%41",
+        "%c3%a9",
+        "%C3%A9",
+        "%c3",
+        "%",
+        "%g0",
+        " ",
+        "й"
+      ]
 
 -- | Construct a test URI.
 mkTestURI :: IO URI
@@ -448,6 +638,10 @@ testURI =
 urip :: Parsec Void Text URI
 urip = URI.parser <* eof
 
+-- | A utility wrapper around 'URI.parserBs'.
+uripBs :: Parsec Void ByteString URI
+uripBs = URI.parserBs <* eof
+
 -- | Expect that the given action constructs 'URI.RText' with certain text
 -- inside.
 shouldRText ::
@@ -484,7 +678,7 @@ shouldParseBs ::
   URI ->
   Expectation
 shouldParseBs s a =
-  case runParser (URI.parserBs <* eof :: Parsec Void ByteString URI) "" s of
+  case runParser uripBs "" s of
     Left e ->
       expectationFailure $
         "the parser is expected to succeed, but it failed with:\n"
