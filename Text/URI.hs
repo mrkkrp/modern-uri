@@ -1,4 +1,6 @@
+{-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- |
@@ -68,6 +70,8 @@ module Text.URI
   )
 where
 
+import Control.Applicative ((<|>))
+import Data.Either (isRight)
 import Data.Maybe (isJust)
 import qualified Data.Text as T
 
@@ -145,53 +149,83 @@ relativeTo r base =
   case uriScheme base of
     Nothing -> Nothing
     Just bscheme ->
-      Just . canonical $
-        if isJust (uriScheme r)
-          then withPath (uriPath r) r
-          else
+      Just $
+        if isJust (uriScheme r) || isRight (uriAuthority r)
+          then
             withPath
-              ( if isPathAbsolute r
-                  then uriPath r
-                  else
-                    if null (uriPath r)
-                      then uriPath base
-                      else directory (uriPath base) <> uriPath r
-              )
-              r
-                { uriScheme = Just bscheme,
-                  uriAuthority = case uriAuthority r of
-                    Right auth -> Right auth
-                    Left rabs ->
-                      case uriAuthority base of
-                        Right auth -> Right auth
-                        Left babs -> Left (babs || rabs),
-                  uriQuery =
-                    if not (isPathAbsolute r)
-                      && null (uriPath r)
-                      && null (uriQuery r)
-                      then uriQuery base
-                      else uriQuery r
-                }
+              (isPathAbsolute r)
+              (uriPath r)
+              r{uriScheme = uriScheme r <|> Just bscheme}
+          else
+            if hasEmptyPath
+              then
+                r
+                  { uriScheme = Just bscheme,
+                    uriAuthority = uriAuthority base,
+                    uriPath = uriPath base,
+                    uriQuery =
+                      if null (uriQuery r)
+                        then uriQuery base
+                        else uriQuery r
+                  }
+              else
+                let t =
+                      r
+                        { uriScheme = Just bscheme,
+                          uriAuthority = uriAuthority base
+                        }
+                 in if isPathAbsolute r || hasRootOnly
+                      then withPath True (encodedPath r) t
+                      else
+                        withPath
+                          (isPathAbsolute base)
+                          (directory (uriPath base) <> encodedPath r)
+                          t
   where
-    withPath ps t = t{uriPath = removeDotSegments ps}
+    hasEmptyPath =
+      case (uriAuthority r, uriPath r) of
+        (Left False, []) -> True
+        (Left False, [x]) -> T.null (unRText x)
+        _ -> False
+    -- The path of a reference is merged with the empty path after an
+    -- authority as with the path @/@.
+    hasRootOnly = isRight (uriAuthority base) && null (uriPath base)
     directory ps = take (length ps - 1) ps
-    canonical t =
-      case uriAuthority t of
-        Left True | null (uriPath t) -> t{uriPath = [RText "" ""]}
-        Left False | all (T.null . unRText) (uriPath t) -> t{uriPath = []}
-        _ -> t
+    withPath absolute ps t =
+      case (uriAuthority t, removeDotSegments absolute ps) of
+        (Left _, (absolute', ps')) ->
+          t{uriAuthority = Left absolute', uriPath = ps'}
+        (_, (_, ps')) -> t{uriPath = ps'}
 
 ----------------------------------------------------------------------------
 -- Helpers
 
--- | Remove dot segments from a path.
-removeDotSegments :: [RText 'PathPiece] -> [RText 'PathPiece]
-removeDotSegments = go []
+-- | Remove dot segments from a path, absolute or not, as section 5.2.4 of
+-- RFC 3986 says, which makes a relative path absolute when a @..@ segment
+-- removes its first segment.
+removeDotSegments ::
+  Bool ->
+  [RText 'PathPiece] ->
+  (Bool, [RText 'PathPiece])
+removeDotSegments = \case
+  True -> go True []
+  False -> \case
+    x : ps@(_ : _) | isDot x -> removeDotSegments False ps
+    x : ps
+      | T.null (unRText x) -> if null ps then (False, []) else go True [] ps
+    [x] | isDot x -> (False, [])
+    x : ps -> go False [x] ps
+    [] -> (False, [])
   where
-    go out [] = reverse out
-    go out (x : xs)
-      | unRText x == "." = go (ended xs out) xs
-      | unRText x == ".." = go (ended xs (drop 1 out)) xs
-      | otherwise = go (x : out) xs
+    go absolute !out = \case
+      [] -> let !ps = reverse out in (absolute, ps)
+      x : ps
+        | unRText x == "." -> go absolute (ended ps out) ps
+        | unRText x == ".." ->
+            case out of
+              [_] | not absolute -> go True (ended ps []) ps
+              _ -> go absolute (ended ps (drop 1 out)) ps
+        | otherwise -> go absolute (x : out) ps
+    isDot x = unRText x == "." || unRText x == ".."
     -- A dot segment at the end leaves a trailing slash.
-    ended xs out = if null xs then RText "" "" : out else out
+    ended ps out = if null ps then RText "" "" : out else out
