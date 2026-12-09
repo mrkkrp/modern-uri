@@ -8,7 +8,7 @@ import Control.Exception (SomeException, displayException, throwIO)
 import Control.Monad
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isAscii, isDigit, isHexDigit)
+import Data.Char (isAlpha, isAscii, isDigit, isHexDigit)
 import Data.Either (isLeft, isRight)
 import Data.Hashable (hash)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -105,6 +105,12 @@ spec = do
       it "agree on what looks like a URI reference" $
         forAll uriLike $ \s ->
           (URI.mkURI s :: Maybe URI) `shouldBe` URI.mkURIBs (TE.encodeUtf8 s)
+      it "accept what RFC 3986 calls a URI reference" $
+        forAll (uriLike `suchThat` representable) $ \s -> do
+          let accepted = isRight :: Either SomeException URI -> Bool
+          accepted (URI.mkURI s) `shouldBe` isURIReference (T.unpack s)
+          accepted (URI.mkURIBs (TE.encodeUtf8 s))
+            `shouldBe` isURIReference (T.unpack s)
       it "report the same errors on ASCII input" $
         forAll (uriLike `suchThat` T.all isAscii) $ \s ->
           either
@@ -839,41 +845,128 @@ ipv6Like = do
     interleave (x : xs) ys = x : concat (zipWith (\y x' -> [y, x']) ys xs)
     interleave [] _ = []
 
--- | Whether a string is an IPv6 address by the grammar of RFC 3986,
--- transcribed rule by rule.
+-- | Whether a string is a URI reference by the grammar of RFC 3986.
+isURIReference :: String -> Bool
+isURIReference = matches (fst rfc3986)
+
+-- | Whether a string is an IPv6 address by the grammar of RFC 3986.
 isIPv6 :: String -> Bool
-isIPv6 = not . null . R.readP_to_S (ipv6Address <* R.eof)
+isIPv6 = matches (snd rfc3986)
+
+-- | Whether a parser takes the whole string.
+matches :: R.ReadP () -> String -> Bool
+matches p = not . null . R.readP_to_S (p <* R.eof)
+
+-- | The rules of RFC 3986 for a URI reference and for an IPv6 address,
+-- transcribed one by one.
+rfc3986 :: (R.ReadP (), R.ReadP ())
+rfc3986 = (uriReference, ipv6Address)
   where
+    uriReference = uri R.+++ relativeRef
+    uri =
+      scheme
+        *> ch ':'
+        *> hierPart
+        *> opt (ch '?' *> query)
+        *> opt (ch '#' *> fragment)
+    hierPart =
+      R.choice
+        [ str "//" *> authority *> pathAbempty,
+          pathAbsolute,
+          pathRootless,
+          pathEmpty
+        ]
+    relativeRef =
+      relativePart
+        *> opt (ch '?' *> query)
+        *> opt (ch '#' *> fragment)
+    relativePart =
+      R.choice
+        [ str "//" *> authority *> pathAbempty,
+          pathAbsolute,
+          pathNoscheme,
+          pathEmpty
+        ]
+    scheme = alpha *> R.skipMany (alpha R.+++ digit R.+++ anyOf "+-.")
+    authority =
+      opt (userinfo *> ch '@') *> host *> opt (ch ':' *> port)
+    userinfo =
+      R.skipMany (regNameChar R.+++ anyOf ":")
+    host = R.choice [ipLiteral, ipv4Address, regName]
+    port = R.skipMany digit
+    ipLiteral = ch '[' *> (ipv6Address R.+++ ipvFuture) <* ch ']'
+    ipvFuture =
+      anyOf "vV"
+        *> R.skipMany1 hexDig
+        *> ch '.'
+        *> R.skipMany1 (unreserved R.+++ subDelims R.+++ anyOf ":")
     ipv6Address =
       R.choice
-        [ R.count 6 (h16 <* R.char ':') *> ls32,
-          R.string "::" *> R.count 5 (h16 <* R.char ':') *> ls32,
-          upTo 0 *> R.string "::" *> R.count 4 (h16 <* R.char ':') *> ls32,
-          upTo 1 *> R.string "::" *> R.count 3 (h16 <* R.char ':') *> ls32,
-          upTo 2 *> R.string "::" *> R.count 2 (h16 <* R.char ':') *> ls32,
-          upTo 3 *> R.string "::" *> h16 *> R.char ':' *> ls32,
-          upTo 4 *> R.string "::" *> ls32,
-          upTo 5 *> R.string "::" *> h16,
-          upTo 6 <* R.string "::"
+        [ times 6 (h16 <* ch ':') *> ls32,
+          str "::" *> times 5 (h16 <* ch ':') *> ls32,
+          upTo 0 *> str "::" *> times 4 (h16 <* ch ':') *> ls32,
+          upTo 1 *> str "::" *> times 3 (h16 <* ch ':') *> ls32,
+          upTo 2 *> str "::" *> times 2 (h16 <* ch ':') *> ls32,
+          upTo 3 *> str "::" *> h16 *> ch ':' *> ls32,
+          upTo 4 *> str "::" *> ls32,
+          upTo 5 *> str "::" *> h16,
+          upTo 6 <* str "::"
         ]
     -- [ *n( h16 ":" ) h16 ]
     upTo n =
-      R.option
-        ()
-        (R.choice [R.count k (h16 <* R.char ':') | k <- [0 .. n]] *> h16)
-    ls32 = (h16 *> R.char ':' *> h16) R.+++ (() <$ ipv4Address)
-    h16 = () <$ R.choice [R.count k (R.satisfy isHexDigit) | k <- [1 .. 4]]
-    ipv4Address =
-      decOctet *> R.count 3 (R.char '.' *> decOctet)
+      opt (R.choice [times k (h16 <* ch ':') | k <- [0 .. n]] *> h16)
+    ls32 = (h16 *> ch ':' *> h16) R.+++ ipv4Address
+    h16 = () <$ R.choice [times k hexDig | k <- [1 .. 4]]
+    ipv4Address = decOctet *> times 3 (ch '.' *> decOctet)
     decOctet =
       R.choice
-        [ () <$ digit,
-          () <$ R.satisfy (`elem` ['1' .. '9']) <* digit,
-          () <$ R.char '1' <* digit <* digit,
-          () <$ R.char '2' <* R.satisfy (`elem` ['0' .. '4']) <* digit,
-          () <$ R.string "25" <* R.satisfy (`elem` ['0' .. '5'])
+        [ digit,
+          anyOf ['1' .. '9'] <* digit,
+          ch '1' *> digit <* digit,
+          ch '2' *> anyOf ['0' .. '4'] <* digit,
+          str "25" *> anyOf ['0' .. '5']
         ]
-    digit = R.satisfy isDigit
+    regName = R.skipMany regNameChar
+    regNameChar = unreserved R.+++ pctEncoded R.+++ subDelims
+    pathAbempty = R.skipMany (ch '/' *> segment)
+    pathAbsolute =
+      ch '/' *> opt (segmentNz *> R.skipMany (ch '/' *> segment))
+    pathNoscheme = segmentNzNc *> R.skipMany (ch '/' *> segment)
+    pathRootless = segmentNz *> R.skipMany (ch '/' *> segment)
+    pathEmpty = return ()
+    segment = R.skipMany pchar
+    segmentNz = R.skipMany1 pchar
+    segmentNzNc =
+      R.skipMany1 (regNameChar R.+++ anyOf "@")
+    pchar = regNameChar R.+++ anyOf ":@"
+    query = R.skipMany (pchar R.+++ anyOf "/?")
+    fragment = query
+    pctEncoded = ch '%' *> hexDig *> hexDig
+    unreserved = alpha R.+++ digit R.+++ anyOf "-._~"
+    subDelims = anyOf "!$&'()*+,;="
+    alpha = () <$ R.satisfy (\c -> isAscii c && isAlpha c)
+    digit = () <$ R.satisfy isDigit
+    hexDig = () <$ R.satisfy isHexDigit
+    anyOf :: String -> R.ReadP ()
+    anyOf cs = () <$ R.satisfy (`elem` cs)
+    opt = R.option ()
+    ch c = () <$ R.char c
+    str :: String -> R.ReadP ()
+    str t = () <$ R.string t
+    times n p = () <$ R.count n p
+
+-- | Whether a URI reference keeps within what the library can represent:
+-- its percent-encoded bytes are UTF-8 and decode to what 'URI.mkHost'
+-- accepts in a host, and its port fits in 'Word'.
+representable :: Text -> Bool
+representable s =
+  not (T.isInfixOf "99999999999999999999" s || hasEncoding known)
+  where
+    known = foldr (\x -> T.replace x "") (T.toLower s) ["%41", "%c3%a9"]
+    hasEncoding =
+      any ((== 2) . T.length . T.takeWhile isHexDigit . T.take 2)
+        . drop 1
+        . T.splitOn "%"
 
 -- | Text that looks like a URI reference, made of the pieces that the
 -- parsers tell apart.
