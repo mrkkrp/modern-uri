@@ -224,14 +224,11 @@ spec = do
           URI.unRText pp `shouldBe` txt
     it "rejects invalid path pieces" $
       URI.mkPathPiece "" `shouldThrow` (== RTextException PathPiece "")
-  describe "mkQueryKey" $ do
-    it "accepts valid query keys" $
-      property $ \txt ->
-        not (T.null txt) ==> do
-          k <- URI.mkQueryKey txt
-          URI.unRText k `shouldBe` txt
-    it "rejects invalid query keys" $
-      URI.mkQueryKey "" `shouldThrow` (== RTextException QueryKey "")
+  describe "mkQueryKey" $
+    it "lifts any text into query key" $
+      property $ \txt -> do
+        k <- URI.mkQueryKey txt
+        URI.unRText k `shouldBe` txt
   describe "mkQueryValue" $
     it "lifts any text into query value" $
       property $ \txt -> do
@@ -344,11 +341,12 @@ spec = do
             uriQuery = [],
             uriFragment = Nothing
           }
-    it "parses URIs with superfluous '&' before query parameters" $ do
+    it "keeps an empty query parameter before the first one" $ do
       uri <- mkTestURI
+      empty' <- URI.QueryFlag <$> URI.mkQueryKey ""
       let s =
             "https://mark%3a%40:secret:%40@github.com:443/mrkkrp/modern-uri+%3a@?&foo:@=bar+:@#fragment:@"
-      parse urip "" s `shouldParse` uri
+      parse urip "" s `shouldParse` uri{uriQuery = empty' : uriQuery uri}
     it "treats gracefully percent-encoded sequences that are not UTF-8 encoded Text" $ do
       let s = "https://foo%f0bar"
       parse urip "" s
@@ -564,6 +562,9 @@ spec = do
       $ \(r, e) ->
         it ("resolves reference \"" <> T.unpack r <> "\"") $
           resolves "http://a/b/c/" r e
+    context "when reference URI is the empty query"
+      $ it "resolves it to the base with the empty query"
+      $ resolves "http://a/b/c/d;p?q" "?" "http://a/b/c/d;p?"
     context "when reference URI is the path /"
       $ it "resolves it to the root of the base"
       $ resolves "http://a/b/c/d;p?q" "/" "http://a/"
@@ -754,6 +755,21 @@ parsing mk = do
       fmap URI.authUserInfo (uriAuthority uri)
         `shouldBe` Right (Just (URI.UserInfo username expected))
       URI.render uri `shouldBe` s
+  it "accepts any query"
+    $ forM_
+      [ ("?", [flag ""]),
+        ("?a=1&", [param "a" "1", flag ""]),
+        ("?a&&b", [flag "a", flag "", flag "b"]),
+        ("?&a", [flag "", flag "a"]),
+        ("?=v", [param "" "v"]),
+        ("?a=", [param "a" ""]),
+        ("?a=b=c", [param "a" "b=c"])
+      ]
+    $ \(s, query) -> do
+      uri <- parsed (mk ("http://example.com/" <> s))
+      expected <- sequence query
+      uriQuery uri `shouldBe` expected
+      parsed (mk (URI.render uri)) `shouldReturn` uri
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
   it "accepts the greatest port that fits in Word" $ do
@@ -765,6 +781,8 @@ parsing mk = do
     mk ("http://a:" <> T.pack port) `shouldSatisfy` isLeft
   where
     parsed = either throwIO return
+    flag k = URI.QueryFlag <$> URI.mkQueryKey k
+    param k v = URI.QueryParam <$> URI.mkQueryKey k <*> URI.mkQueryValue v
 
 -- | Text that looks like an IPv6 address, valid or not.
 ipv6Like :: Gen String

@@ -103,7 +103,9 @@ data URI = URI
     -- @since 0.4.0.0
     uriTrailingSlash :: Bool,
     -- | Query parameters, RFC 3986 does not define the inner organization
-    -- of the query string, so we deconstruct it following RFC 1866 here
+    -- of the query string, so we deconstruct it following RFC 1866 here;
+    -- every part between ampersands is a parameter, so the empty query
+    -- @?@ is a single flag with an empty key, while '[]' is no query
     uriQuery :: [QueryParam],
     -- | Fragment, without @#@
     uriFragment :: Maybe (RText 'Fragment)
@@ -204,7 +206,7 @@ instance TH.Lift UserInfo where
   liftTyped = TH.Code . TH.unsafeTExpCoerce . TH.lift
 
 -- | Query parameter either in the form of flag or as a pair of key and
--- value. A key cannot be empty, while a value can.
+-- value. Both a key and a value can be empty.
 data QueryParam
   = -- | Flag parameter
     QueryFlag (RText 'QueryKey)
@@ -418,12 +420,12 @@ mkQueryKey :: MonadThrow m => Text -> m (RText 'QueryKey)
 mkQueryKey = mkRText
 
 instance RLabel 'QueryKey where
-  rcheck Proxy = not . T.null
+  rcheck Proxy = const True
   rnormalize Proxy = id
   rlabel Proxy = QueryKey
 
 instance Arbitrary (RText 'QueryKey) where
-  arbitrary = arbText' mkQueryKey
+  arbitrary = arbText mkQueryKey
 
 -- | Lift a 'Text' value into @'RText' 'QueryValue'@.
 --

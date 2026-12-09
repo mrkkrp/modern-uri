@@ -117,11 +117,6 @@ spec = do
         _ -> shouldHaveMatchedAlready
 
   describe "queryKey" $ do
-    it "rejects invalid input" $
-      $( recover
-           [|pure () :: Expectation|]
-           (quoteExp QQ.queryKey "" >> [|shouldNotCompile|])
-       )
     it "works as an expression" $ do
       let queryKeyQQ = [QQ.queryKey|foo|]
       queryKey <- mkQueryKey "foo"

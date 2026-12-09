@@ -1,5 +1,14 @@
 ## Unreleased
 
+* `mkQueryKey` now accepts the empty key, and the parsers now accept any
+  query that RFC 3986 allows: the empty query (`?`), empty parameters
+  between ampersands (`?a&&b`, `?a=1&`), empty keys (`?=v`), and `=` in
+  values (`?a=b=c`). Every part of a query between ampersands is a
+  parameter, so the empty query and an empty part, including one before a
+  leading ampersand, which used to be dropped, are now flags with empty
+  keys and are rendered as they were. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * `mkUsername` now accepts the empty username, and the parsers now accept
   user info with an empty username, as in `http://@example.com/` and
   `http://:secret@example.com/`, which RFC 3986 allows. [PR

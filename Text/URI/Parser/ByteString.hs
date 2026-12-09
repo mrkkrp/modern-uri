@@ -230,20 +230,13 @@ pPath hasAuth = do
 pQuery :: MonadParsec e ByteString m => m [QueryParam]
 pQuery = do
   void (char 63)
-  void (optional (char 38))
-  fmap catMaybes . flip sepBy (char 38) . label "query parameter" $ do
-    let p = many (pchar' <|> char 47 <|> char 63)
-    k <- liftR "query key" mkQueryKey p
-    mv <- optional (char 61 *> liftR "query value" mkQueryValue p)
-    return $
-      if T.null (unRText k)
-        then Nothing
-        else
-          Just
-            ( case mv of
-                Nothing -> QueryFlag k
-                Just v -> QueryParam k v
-            )
+  flip sepBy1 (char 38) . label "query parameter" $ do
+    k <- liftR "query key" mkQueryKey (many queryChar)
+    mv <- optional (char 61 *> liftR "query value" mkQueryValue value)
+    return (maybe (QueryFlag k) (QueryParam k) mv)
+  where
+    value = many (queryChar <|> char 61)
+    queryChar = pchar' <|> char 47 <|> char 63
 {-# INLINE pQuery #-}
 
 pFragment :: MonadParsec e ByteString m => m (RText 'Fragment)
