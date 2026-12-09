@@ -132,8 +132,8 @@ emptyURI =
 -- | @'relativeTo' reference base@ makes the @reference@ 'URI' absolute by
 -- resolving it against the @base@ 'URI'.
 --
--- If the base 'URI' is not absolute itself (that is, it has no scheme),
--- this function returns 'Nothing'.
+-- This function returns 'Nothing' exactly when the base 'URI' is not
+-- absolute itself, that is, when it has no scheme.
 --
 -- > base <- mkURI "http://a/b/c/d;p?q"
 -- > reference <- mkURI "../g"
