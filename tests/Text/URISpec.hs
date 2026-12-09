@@ -203,6 +203,12 @@ spec = do
       URI.mkHost "." `shouldRText` "."
       URI.mkHost "my-host." `shouldRText` "my-host."
       URI.mkHost "auth_service" `shouldRText` "auth_service"
+    it "accepts combining marks in domain names" $ do
+      URI.mkHost "cafe\769.fr" `shouldRText` "cafe\769.fr"
+      URI.mkHost "\304stanbul" `shouldRText` "i\775stanbul"
+    it "accepts the hosts that it makes" $
+      property $ \(host :: URI.RText 'Host) ->
+        URI.mkHost (URI.unRText host) `shouldReturn` host
     it "accepts sub-delimiters in domain names" $ do
       URI.mkHost ")something" `shouldRText` ")something"
       URI.mkHost "a,b;C=d" `shouldRText` "a,b;c=d"
