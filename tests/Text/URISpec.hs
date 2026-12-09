@@ -1003,6 +1003,18 @@ parsing mk = do
       expected <- traverse URI.mkPathPiece segments
       uriPath uri `shouldBe` expected
       URI.render uri `shouldBe` s
+  it "keeps data URIs as they are"
+    $ forM_
+      [ "data:image/gif;base64,R0lGODlhAQABAPAAAP///wAAACH5BAEAAAAALAAAAAAB\
+        \AAEAAAICRAEAOw==",
+        "data:,A%20brief%20note",
+        "data:text/plain;charset=utf-8,caf%C3%A9%20au%20lait",
+        "data:application/vnd-xxx-query,select_vcount,fcol_from_fieldtable\
+        \/local"
+      ]
+    $ \s -> do
+      uri <- parsed (mk s)
+      URI.render uri `shouldBe` s
   it "accepts an empty port and leaves it out" $ do
     uri <- parsed (mk "http://example.com:/")
     fmap URI.authPort (uriAuthority uri) `shouldBe` Right Nothing
