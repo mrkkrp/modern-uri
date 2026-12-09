@@ -52,8 +52,7 @@ benchmarks =
       constructing "mkPassword" URI.mkPassword ["", "secret", "p@ss:wörd"],
       constructing "mkPathPiece" URI.mkPathPiece ["docs", "café", "a b"],
       constructing "mkPathPiece failure" URI.mkPathPiece [""],
-      constructing "mkQueryKey" URI.mkQueryKey ["q", "utm_source", "ключ"],
-      constructing "mkQueryKey failure" URI.mkQueryKey [""],
+      constructing "mkQueryKey" URI.mkQueryKey ["q", "", "ключ"],
       constructing "mkQueryValue" URI.mkQueryValue ["", "modern uri", "&="],
       constructing "mkFragment" URI.mkFragment ["", "section-3.2.1", "§"]
     ]
