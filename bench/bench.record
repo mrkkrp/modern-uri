@@ -17,17 +17,17 @@ compiler ghc 9.14.2
 processor AMD Ryzen AI 9 HX 370 w/ Radeon 890M
 
 # group         allocated  instructions  benchmark
-arbitrary         2124096       4804165  Authority
+arbitrary         2102808       4758578  Authority
 arbitrary          839240       2307385  QueryParam
 arbitrary          571496       1560262  RText Fragment
-arbitrary         1368136       2857073  RText Host
+arbitrary         1358680       2839113  RText Host
 arbitrary          571496       1560262  RText Password
 arbitrary          586904       1604833  RText PathPiece
 arbitrary          586904       1604833  RText QueryKey
 arbitrary          571496       1560262  RText QueryValue
-arbitrary          595760       1738613  RText Scheme
+arbitrary          585880       1754903  RText Scheme
 arbitrary          586904       1604834  RText Username
-arbitrary        23211416      63248640  URI
+arbitrary        23200496      63248640  URI
 arbitrary          924328       2536116  UserInfo
 instance            52832        482059  Eq
 instance          3074632       3920005  Exception ParseException

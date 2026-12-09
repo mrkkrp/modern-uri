@@ -490,7 +490,7 @@ arbScheme = do
   x <- g
   xs <-
     listOf $
-      frequency [(3, g), (1, choose ('0', '9'))]
+      frequency [(3, g), (1, choose ('0', '9')), (1, elements "+-.")]
   return . fromJust . mkScheme . T.pack $ x : xs
 
 -- | Generator of 'Arbitrary' hosts.
@@ -507,11 +507,18 @@ arbHost =
     ipLiteral = do
       xs <- oneof [ipv6Address, ipvFuture]
       return ("[" ++ xs ++ "]")
-    ipv6Address =
-      -- NOTE We do not mess with zeroes here, because it's hairy stuff.
-      -- We test how we handle :: thing manually in the test suite.
-      intercalate ":" . fmap (`showHex` "")
-        <$> vectorOf 8 (arbitrary :: Gen Word16)
+    ipv6Address = do
+      groups <- fmap (`showHex` "") <$> vectorOf 8 (arbitrary :: Gen Word16)
+      oneof
+        [ return (intercalate ":" groups),
+          do
+            -- The parsers reject :: alone, so leave at least one group.
+            i <- choose (0, 7)
+            n <- choose (1, min 7 (8 - i))
+            let (before, rest) = splitAt i groups
+                after = drop n rest
+            return (intercalate ":" before ++ "::" ++ intercalate ":" after)
+        ]
     ipv4Address =
       intercalate "." . fmap (`showInt` "")
         <$> vectorOf 4 (arbitrary :: Gen Word8)
