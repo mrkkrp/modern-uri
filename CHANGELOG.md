@@ -1,5 +1,10 @@
 ## Unreleased
 
+* `mkUsername` now accepts the empty username, and the parsers now accept
+  user info with an empty username, as in `http://@example.com/` and
+  `http://:secret@example.com/`, which RFC 3986 allows. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * The parsers now accept an empty port, as in `http://example.com:/`, and
   leave it out like no port, as RFC 3986 recommends. [PR
   116](https://github.com/mrkkrp/modern-uri/pull/116).

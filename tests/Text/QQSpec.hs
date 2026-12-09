@@ -79,11 +79,6 @@ spec = do
         _ -> shouldHaveMatchedAlready
 
   describe "username" $ do
-    it "rejects invalid input" $
-      $( recover
-           [|pure () :: Expectation|]
-           (quoteExp QQ.username "" >> [|shouldNotCompile|])
-       )
     it "works as an expression" $ do
       let usernameQQ = [QQ.username|mark|]
       username <- mkUsername "mark"
