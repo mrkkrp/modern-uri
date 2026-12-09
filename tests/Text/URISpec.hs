@@ -1,13 +1,15 @@
+{-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module Text.URISpec (spec) where
 
-import Control.Exception (SomeException, throwIO)
+import Control.Exception (SomeException, displayException, throwIO)
 import Control.Monad
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.Either (isLeft)
+import Data.Hashable (hash)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe (isJust, isNothing)
@@ -227,6 +229,11 @@ spec = do
     it "parser and render are consistent" $
       property $ \uri ->
         shouldParseBs (URI.renderBs uri) uri
+  describe "renderBs and renderStr" $
+    it "agree with render" $
+      property $ \uri -> do
+        URI.renderBs uri `shouldBe` TE.encodeUtf8 (URI.render uri)
+        URI.renderStr uri `shouldBe` T.unpack (URI.render uri)
   describe "parse" $ do
     it "rejects Unicode in scheme" $
       parse urip "" "что:something"
@@ -434,6 +441,12 @@ spec = do
                 { uriPath = Just (False, firstSeg :| [secondSeg])
                 }
         URI.render uri `shouldBe` "fir%3ast/se:cond"
+        URI.renderBs uri `shouldBe` "fir%3ast/se:cond"
+        URI.renderStr uri `shouldBe` "fir%3ast/se:cond"
+    context "when the scheme has +, -, and ."
+      $ it "does not escape them"
+      $ (URI.render <$> URI.mkURI "a+b.c-d:path")
+        `shouldReturn` "a+b.c-d:path"
     context "when URI has no path" $
       it "is rendered without trailing slash" $ do
         let uriWithoutSlash = "https://example.com"
@@ -451,11 +464,7 @@ spec = do
     $ it "sort of works"
     $ fmap URI.renderStr mkTestURI `shouldReturn` testURI
   describe "relativeTo" $ do
-    let testResolution r e = do
-          base <- URI.mkURI "http://a/b/c/d;p?q"
-          reference <- URI.mkURI r
-          expected <- URI.mkURI e
-          URI.relativeTo reference base `shouldBe` Just expected
+    let testResolution = resolves "http://a/b/c/d;p?q"
     context "when reference URI has no scheme" $
       forM_ resolutionTests $
         \(r, e) ->
@@ -468,6 +477,43 @@ spec = do
       context "when the scheme is different from the scheme of base URI"
         $ it "reference URI is preserved intact"
         $ testResolution "ftp:g" "ftp:g"
+    context "when base URI has a trailing slash"
+      $ forM_
+        [ ("g", "http://a/b/c/g"),
+          ("..", "http://a/b/"),
+          ("", "http://a/b/c/"),
+          ("?y", "http://a/b/c/?y")
+        ]
+      $ \(r, e) ->
+        it ("resolves reference \"" <> T.unpack r <> "\"") $
+          resolves "http://a/b/c/" r e
+    context "when base URI has no path"
+      $ forM_
+        [ ("g", "http://a/g"),
+          ("?y", "http://a?y"),
+          ("", "http://a"),
+          ("#s", "http://a#s")
+        ]
+      $ \(r, e) ->
+        it ("resolves reference \"" <> T.unpack r <> "\"") $
+          resolves "http://a" r e
+    context "when base URI has an absolute path and no authority"
+      $ forM_
+        [ ("g", "file:/a/g"),
+          ("/g", "file:/g"),
+          ("?y", "file:/a/b?y")
+        ]
+      $ \(r, e) ->
+        it ("resolves reference \"" <> T.unpack r <> "\"") $
+          resolves "file:/a/b" r e
+    context "when base URI has a relative path and no authority"
+      $ forM_
+        [ ("g", "urn:g"),
+          ("#s", "urn:example:a#s")
+        ]
+      $ \(r, e) ->
+        it ("resolves reference \"" <> T.unpack r <> "\"") $
+          resolves "urn:example:a" r e
     context "when base URI has no scheme" $
       it "returns Nothing" $
         property $ \reference base ->
@@ -480,8 +526,50 @@ spec = do
             let scheme = URI.relativeTo reference base >>= uriScheme
             scheme `shouldSatisfy` isJust
 
+  describe "ParseException" $
+    it "is displayed as its parse error" $
+      case parse urip "" "что-то" of
+        Left b ->
+          displayException (URI.ParseException b)
+            `shouldBe` errorBundlePretty b
+        Right _ -> expectationFailure "the parser succeeds"
+  describe "ParseExceptionBs" $
+    it "is displayed as its parse error" $
+      case parse uripBs "" (TE.encodeUtf8 "что-то") of
+        Left b ->
+          displayException (URI.ParseExceptionBs b)
+            `shouldBe` errorBundlePretty b
+        Right _ -> expectationFailure "the parser succeeds"
+  describe "RTextException"
+    $ it "is displayed as the value and what it could not be lifted into"
+    $ displayException (RTextException Scheme "1http")
+      `shouldBe` "The value \"1http\" could not be lifted into a Scheme"
+  describe "Show (RText l)" $
+    it "shows the text" $
+      property $ \(x :: URI.RText 'PathPiece) ->
+        show x `shouldBe` show (URI.unRText x)
+  describe "Hashable URI" $
+    it "hashes equal URIs alike" $
+      property $ \uri ->
+        fmap hash (URI.mkURI (URI.render uri)) `shouldBe` Just (hash uri)
+
 ----------------------------------------------------------------------------
 -- Helpers
+
+-- | Check that a reference resolves against a base.
+resolves ::
+  -- | Base
+  Text ->
+  -- | Reference
+  Text ->
+  -- | Expected result
+  Text ->
+  Expectation
+resolves b r e = do
+  base <- URI.mkURI b
+  reference <- URI.mkURI r
+  expected <- URI.mkURI e
+  URI.relativeTo reference base `shouldBe` Just expected
 
 -- | What both parsers do, given a parser that runs one of them.
 parsing :: (Text -> Either SomeException URI) -> Spec
