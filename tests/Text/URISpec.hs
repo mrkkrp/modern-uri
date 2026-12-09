@@ -8,7 +8,8 @@ import Control.Exception (SomeException, displayException, throwIO)
 import Control.Monad
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
-import Data.Either (isLeft)
+import Data.Char (isDigit, isHexDigit)
+import Data.Either (isLeft, isRight)
 import Data.Hashable (hash)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (isJust, isNothing)
@@ -22,6 +23,7 @@ import Test.Hspec.Megaparsec
 import Test.Hspec.QuickCheck (modifyMaxSuccess)
 import Test.QuickCheck
 import Text.Megaparsec
+import Text.ParserCombinators.ReadP qualified as R
 
 import Text.URI (RTextException (..), RTextLabel (..), URI (..))
 import Text.URI qualified as URI
@@ -156,11 +158,26 @@ spec = do
         `shouldRText` "[::0123:4567:89ab]"
       URI.mkHost "[0123:4567:89ab::]"
         `shouldRText` "[0123:4567:89ab::]"
-    it "rejects invalid IPv6 literals" $ do
-      URI.mkHost "[0123:4567:89ab]"
-        `shouldThrow` (== RTextException Host "[0123:4567:89ab]")
-      URI.mkHost "[0123::4567:89ab::]"
-        `shouldThrow` (== RTextException Host "[0123::4567:89ab::]")
+      URI.mkHost "[::]" `shouldRText` "[::]"
+      URI.mkHost "[::FFFF:192.0.2.128]" `shouldRText` "[::ffff:192.0.2.128]"
+      URI.mkHost "[1:2:3:4:5:6:1.2.3.4]"
+        `shouldRText` "[1:2:3:4:5:6:1.2.3.4]"
+    it "rejects invalid IPv6 literals"
+      $ forM_
+        [ "[0123:4567:89ab]",
+          "[0123::4567:89ab::]",
+          "[:1:2]",
+          "[1:::2]",
+          "[1:2:3:4:5:6:7:1.2.3.4]",
+          "[1.2.3.4::]",
+          "[::256.1.1.1]",
+          "[::01.2.3.4]"
+        ]
+      $ \h -> URI.mkHost h `shouldThrow` (== RTextException Host h)
+    modifyMaxSuccess (const 10000) $
+      it "accepts IPv6 literals as RFC 3986 says" $
+        forAll ipv6Like $ \s ->
+          isJust (URI.mkHost ("[" <> T.pack s <> "]")) `shouldBe` isIPv6 s
     it "accepts valid IP future literals" $ do
       URI.mkHost "[va.something]" `shouldRText` "[va.something]"
       URI.mkHost "[v1.123-456]" `shouldRText` "[v1.123-456]"
@@ -608,7 +625,10 @@ parsing mk = do
         "[0123::4567:89ab]",
         "[::0123:4567:89ab]",
         "[0123:4567:89ab::]",
-        "[::1]"
+        "[::1]",
+        "[::]",
+        "[::ffff:192.0.2.128]",
+        "[1:2:3:4:5:6:1.2.3.4]"
       ]
     $ \h -> do
       host <- URI.mkHost h
@@ -618,9 +638,19 @@ parsing mk = do
     $ forM_
       [ "[0123:4567:89ab]",
         "[0123::4567:89ab::]",
-        "[1:2:3:4:5:6:7:8:9]"
+        "[1:2:3:4:5:6:7:8:9]",
+        "[:1:2]",
+        "[1:::2]",
+        "[1:2:3:4:5:6:7:1.2.3.4]",
+        "[1.2.3.4::]",
+        "[::256.1.1.1]",
+        "[::01.2.3.4]"
       ]
     $ \h -> mk ("http://" <> h <> "/") `shouldSatisfy` isLeft
+  modifyMaxSuccess (const 10000) $
+    it "accepts IPv6 literals as RFC 3986 says" $
+      forAll ipv6Like $ \s ->
+        isRight (mk ("http://[" <> T.pack s <> "]/")) `shouldBe` isIPv6 s
   it "parses IP future literals" $
     forM_ ["[va.something]", "[v1.123-456]"] $ \h -> do
       host <- URI.mkHost h
@@ -667,6 +697,72 @@ parsing mk = do
     mk ("http://a:" <> T.pack port) `shouldSatisfy` isLeft
   where
     parsed = either throwIO return
+
+-- | Text that looks like an IPv6 address, valid or not.
+ipv6Like :: Gen String
+ipv6Like = do
+  n <- frequency [(3, choose (5, 8)), (1, choose (0, 9))]
+  groups <- vectorOf n h16
+  ipv4 <-
+    elements
+      [ [],
+        ["192.0.2.128"],
+        ["0.0.0.0"],
+        ["256.1.1.1"],
+        ["01.2.3.4"],
+        ["1.2.3"]
+      ]
+  let parts = groups <> ipv4
+  separators <-
+    vectorOf
+      (length parts - 1)
+      (frequency [(40, return ":"), (3, return "::"), (1, return ":::")])
+  leading <- edge
+  trailing <- edge
+  return (leading <> concat (interleave parts separators) <> trailing)
+  where
+    edge = frequency [(6, return ""), (2, return "::"), (1, return ":")]
+    h16 = do
+      n <- frequency [(12, choose (1, 4)), (1, return 5)]
+      vectorOf n (elements "0123456789abcdefABCDEF")
+    interleave (x : xs) ys = x : concat (zipWith (\y x' -> [y, x']) ys xs)
+    interleave [] _ = []
+
+-- | Whether a string is an IPv6 address by the grammar of RFC 3986,
+-- transcribed rule by rule.
+isIPv6 :: String -> Bool
+isIPv6 = not . null . R.readP_to_S (ipv6Address <* R.eof)
+  where
+    ipv6Address =
+      R.choice
+        [ R.count 6 (h16 <* R.char ':') *> ls32,
+          R.string "::" *> R.count 5 (h16 <* R.char ':') *> ls32,
+          upTo 0 *> R.string "::" *> R.count 4 (h16 <* R.char ':') *> ls32,
+          upTo 1 *> R.string "::" *> R.count 3 (h16 <* R.char ':') *> ls32,
+          upTo 2 *> R.string "::" *> R.count 2 (h16 <* R.char ':') *> ls32,
+          upTo 3 *> R.string "::" *> h16 *> R.char ':' *> ls32,
+          upTo 4 *> R.string "::" *> ls32,
+          upTo 5 *> R.string "::" *> h16,
+          upTo 6 <* R.string "::"
+        ]
+    -- [ *n( h16 ":" ) h16 ]
+    upTo n =
+      R.option
+        ()
+        (R.choice [R.count k (h16 <* R.char ':') | k <- [0 .. n]] *> h16)
+    ls32 = (h16 *> R.char ':' *> h16) R.+++ (() <$ ipv4Address)
+    h16 = () <$ R.choice [R.count k (R.satisfy isHexDigit) | k <- [1 .. 4]]
+    ipv4Address =
+      decOctet *> R.count 3 (R.char '.' *> decOctet)
+    decOctet =
+      R.choice
+        [ () <$ digit,
+          () <$ R.satisfy (`elem` ['1' .. '9']) <* digit,
+          () <$ R.char '1' <* digit <* digit,
+          () <$ R.char '2' <* R.satisfy (`elem` ['0' .. '4']) <* digit,
+          () <$ R.string "25" <* R.satisfy (`elem` ['0' .. '5'])
+        ]
+    digit = R.satisfy isDigit
 
 -- | Text that looks like a URI reference, made of the pieces that the
 -- parsers tell apart.

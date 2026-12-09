@@ -1,5 +1,15 @@
 ## Unreleased
 
+* The parsers and `mkHost` now accept the IPv6 address `::` and IPv6
+  addresses that end with an IPv4 address, such as `::ffff:192.0.2.128`,
+  and reject IPv6 addresses with a single leading colon or three colons in
+  a row, such as `:1:2` and `1:::2`, as RFC 3986 says. [PR
+  113](https://github.com/mrkkrp/modern-uri/pull/113).
+
+* The `Arbitrary` instance of `RText 'Host` now also generates the IPv6
+  address `::` and IPv6 addresses that end with an IPv4 address. [PR
+  113](https://github.com/mrkkrp/modern-uri/pull/113).
+
 * `uriPath` is now `[RText 'PathPiece]`, and the trailing slash is in the
   new field `uriTrailingSlash`, which an empty path can also have. So
   `https://example.com/` and `https://example.com` are now parsed into

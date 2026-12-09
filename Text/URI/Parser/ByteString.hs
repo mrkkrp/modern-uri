@@ -1,5 +1,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE FlexibleContexts #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE RecordWildCards #-}
@@ -25,10 +26,10 @@ import Control.Monad.Catch (MonadThrow (..))
 import Control.Monad.State.Strict
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
-import Data.Char
+import Data.Char (ord)
 import Data.List (intercalate)
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (catMaybes, isJust, maybeToList)
+import Data.Maybe (catMaybes, isJust)
 import qualified Data.Set as E
 import qualified Data.Set as S
 import Data.Text (Text)
@@ -124,25 +125,25 @@ pHost =
         try ipv6Address <|> ipvFuture
     ipv6Address = do
       o <- getOffset
-      (toks, xs) <- match $ do
-        xs' <- maybeToList <$> optional ([] <$ string "::")
-        xs <- flip sepBy1 (char 58) $ do
-          (skip, hasMore) <- lookAhead . hidden $ do
-            skip <- option False (True <$ char 58)
-            hasMore <- option False (True <$ hexDigitChar)
-            return (skip, hasMore)
-          case (skip, hasMore) of
-            (True, True) -> return []
-            (True, False) -> [] <$ char 58
-            (False, _) -> count' 1 4 hexDigitChar
-        return (xs' ++ xs)
-      let nskips = length (filter null xs)
-          npieces = length xs
-      unless (nskips < 2 && (npieces == 8 || (nskips == 1 && npieces < 8))) $ do
+      (toks, (before, after)) <- match $ do
+        before <- sepBy group colon
+        after <- optional (string "::" *> sepBy group colon)
+        return (before, after)
+      unless (validIPv6 before after) $ do
         setOffset o
         failure
           (fmap Tokens . NE.nonEmpty . B.unpack $ toks)
           (E.singleton . Label . NE.fromList $ "valid IPv6 address")
+    group = do
+      x <- takeWhile1P Nothing isHexDigit
+      isIPv4 <- option False (True <$ char 46)
+      if isIPv4
+        then do
+          guard (isDecOctet x)
+          2 <$ count 2 (octet <* char 46) <* octet
+        else 1 <$ guard (B.length x <= 4)
+    octet = takeWhile1P Nothing isDigit >>= guard . isDecOctet
+    colon = try (char 58 <* notFollowedBy (char 58))
     ipvFuture = do
       void (char 118)
       void hexDigitChar
@@ -160,6 +161,25 @@ pHost =
                     (char 45 <* (lookAhead . try) (ch <|> char 45))
           xs <- many r
           return (x : xs)
+
+-- | Whether the bytes are a decimal octet of an IPv4 address.
+isDecOctet :: ByteString -> Bool
+isDecOctet x =
+  B.all isDigit x
+    && B.length x <= 3
+    && (B.length x == 1 || B.head x /= 48)
+    && B.foldl' (\n d -> n * 10 + fromIntegral d - 48) 0 x <= (255 :: Int)
+
+-- | Whether the numbers of 16-bit groups before and after @::@, where an
+-- IPv4 address counts as two and may only come last, make an IPv6
+-- address.
+validIPv6 :: [Int] -> Maybe [Int] -> Bool
+validIPv6 before = \case
+  Nothing -> sum before == 8 && lastOnly before
+  Just after ->
+    sum before + sum after <= 7 && all (== 1) before && lastOnly after
+  where
+    lastOnly = all (== 1) . drop 1 . reverse
 
 pUserInfo :: MonadParsec e ByteString m => m UserInfo
 pUserInfo = try $ do
@@ -333,7 +353,17 @@ isAsciiAlpha x
 isAsciiAlphaNum :: Word8 -> Bool
 isAsciiAlphaNum x
   | isAsciiAlpha x = True
-  | 48 <= x && x <= 57 = True
+  | isDigit x = True
+  | otherwise = False
+
+isDigit :: Word8 -> Bool
+isDigit x = 48 <= x && x <= 57
+
+isHexDigit :: Word8 -> Bool
+isHexDigit x
+  | isDigit x = True
+  | 65 <= x && x <= 70 = True
+  | 97 <= x && x <= 102 = True
   | otherwise = False
 
 restoreDigit :: Word8 -> Word8

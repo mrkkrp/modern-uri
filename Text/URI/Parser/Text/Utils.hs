@@ -1,4 +1,5 @@
 {-# LANGUAGE FlexibleContexts #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- |
@@ -27,7 +28,6 @@ import Control.Monad
 import Data.Char
 import Data.List (intercalate)
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (maybeToList)
 import qualified Data.Set as E
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -52,26 +52,26 @@ pHost pe =
       between (char '[') (char ']') $
         try ipv6Address <|> ipvFuture
     ipv6Address = do
-      pos <- getOffset
-      (toks, xs) <- match $ do
-        xs' <- maybeToList <$> optional ([] <$ string "::")
-        xs <- flip sepBy1 (char ':') $ do
-          (skip, hasMore) <- lookAhead . hidden $ do
-            skip <- option False (True <$ char ':')
-            hasMore <- option False (True <$ hexDigitChar)
-            return (skip, hasMore)
-          case (skip, hasMore) of
-            (True, True) -> return []
-            (True, False) -> [] <$ char ':'
-            (False, _) -> count' 1 4 hexDigitChar
-        return (xs' ++ xs)
-      let nskips = length (filter null xs)
-          npieces = length xs
-      unless (nskips < 2 && (npieces == 8 || (nskips == 1 && npieces < 8))) $ do
-        setOffset pos
+      o <- getOffset
+      (toks, (before, after)) <- match $ do
+        before <- sepBy group colon
+        after <- optional (string "::" *> sepBy group colon)
+        return (before, after)
+      unless (validIPv6 before after) $ do
+        setOffset o
         failure
           (fmap Tokens . NE.nonEmpty . T.unpack $ toks)
           (E.singleton . Label . NE.fromList $ "valid IPv6 address")
+    group = do
+      x <- takeWhile1P Nothing isHexDigit
+      isIPv4 <- option False (True <$ char '.')
+      if isIPv4
+        then do
+          guard (isDecOctet x)
+          2 <$ count 2 (octet <* char '.') <* octet
+        else 1 <$ guard (T.length x <= 4)
+    octet = takeWhile1P Nothing isDigit >>= guard . isDecOctet
+    colon = try (char ':' <* notFollowedBy (char ':'))
     ipvFuture = do
       void (char 'v')
       void hexDigitChar
@@ -83,6 +83,25 @@ pHost pe =
           then percentEncChar <|> unreservedChar
           else unreservedCharUnicode
 {-# INLINEABLE pHost #-}
+
+-- | Whether the text is a decimal octet of an IPv4 address.
+isDecOctet :: Text -> Bool
+isDecOctet x =
+  T.all isDigit x
+    && T.length x <= 3
+    && (T.length x == 1 || T.head x /= '0')
+    && T.foldl' (\n d -> n * 10 + digitToInt d) 0 x <= (255 :: Int)
+
+-- | Whether the numbers of 16-bit groups before and after @::@, where an
+-- IPv4 address counts as two and may only come last, make an IPv6
+-- address.
+validIPv6 :: [Int] -> Maybe [Int] -> Bool
+validIPv6 before = \case
+  Nothing -> sum before == 8 && lastOnly before
+  Just after ->
+    sum before + sum after <= 7 && all (== 1) before && lastOnly after
+  where
+    lastOnly = all (== 1) . drop 1 . reverse
 
 -- | Parse an ASCII alpha character.
 asciiAlphaChar :: MonadParsec e Text m => m Char
