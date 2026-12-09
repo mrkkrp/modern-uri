@@ -23,13 +23,12 @@ where
 
 import Control.Monad
 import Control.Monad.Catch (MonadThrow (..))
-import Control.Monad.State.Strict
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.Char (ord)
 import Data.List (intercalate)
 import qualified Data.List.NonEmpty as NE
-import Data.Maybe (catMaybes, isJust)
+import Data.Maybe (isJust)
 import qualified Data.Set as E
 import qualified Data.Set as S
 import Data.Text (Text)
@@ -66,7 +65,7 @@ parserBs :: MonadParsec e ByteString m => m URI
 parserBs = do
   uriScheme <- optional (try pScheme)
   mauth <- optional pAuthority
-  (absPath, uriPath, uriTrailingSlash) <-
+  (absPath, uriPath) <-
     pPath (isJust uriScheme) (isJust mauth)
   uriQuery <- option [] pQuery
   uriFragment <- optional pFragment
@@ -200,38 +199,32 @@ pPath ::
   MonadParsec e ByteString m =>
   Bool ->
   Bool ->
-  m (Bool, [RText 'PathPiece], Bool)
+  m (Bool, [RText 'PathPiece])
 pPath hasScheme hasAuth = do
   doubleSlash <- lookAhead (option False (True <$ string "//"))
   when (doubleSlash && not hasAuth) $
     (unexpected . Tokens . NE.fromList) [47, 47]
   absPath <- option False (True <$ char 47)
-  let mkPathPiece' x =
-        if T.null x
-          then Just Nothing
-          else Just <$> mkPathPiece x
   -- A colon in the first segment of a relative-path reference would make
   -- it a scheme.
   unless (hasScheme || hasAuth || absPath) . void . lookAhead $
     takeWhileP Nothing isSegmentNcChar *> notFollowedBy (char 58)
   -- After an authority, the path is either empty or begins with a slash.
-  (maybePieces, trailingSlash) <-
+  pieces <-
     if hasAuth && not absPath
-      then return ([], False)
-      else flip runStateT False $
-        flip sepBy (char 47) $
-          liftR "path piece" mkPathPiece' $
-            label "path piece" $ do
-              x <- many pchar
-              put (null x)
-              return x
-  let pieces = catMaybes maybePieces
+      then return []
+      else
+        sepBy pPathPiece (char 47)
+  -- The empty relative path has no segments, rather than an empty one.
   return
     ( absPath,
-      pieces,
-      if hasAuth || not (null pieces) then trailingSlash else absPath
+      if absPath || not (all (T.null . unRText) pieces) then pieces else []
     )
 {-# INLINE pPath #-}
+
+pPathPiece :: MonadParsec e ByteString m => m (RText 'PathPiece)
+pPathPiece =
+  liftR "path piece" mkPathPiece (label "path piece" (many pchar))
 
 pQuery :: MonadParsec e ByteString m => m [QueryParam]
 pQuery = do

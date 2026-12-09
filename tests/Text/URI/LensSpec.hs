@@ -11,7 +11,7 @@ import Data.Tagged
 import Test.Hspec
 import Test.QuickCheck
 
-import Text.URI (QueryParam (..), RText, RTextLabel (..), URI (..))
+import Text.URI (QueryParam (..), RText, RTextLabel (..))
 import Text.URI qualified as URI
 import Text.URI.Lens qualified as L
 
@@ -19,17 +19,11 @@ spec :: Spec
 spec = do
   describe "uriScheme" $ lensLaws L.uriScheme
   describe "uriAuthority" $ lensLaws L.uriAuthority
-  describe "uriPath" $ do
-    lensLaws L.uriPath
-    it "keeps the trailing slash" $
-      property $ \uri xs ->
-        uriTrailingSlash (set L.uriPath xs uri)
-          `shouldBe` uriTrailingSlash uri
+  describe "uriPath" $ lensLaws L.uriPath
   describe "isPathAbsolute" $
     it "tells if the path is absolute" $
       property $ \uri ->
         view L.isPathAbsolute uri `shouldBe` URI.isPathAbsolute uri
-  describe "uriTrailingSlash" $ lensLaws L.uriTrailingSlash
   describe "uriQuery" $ lensLaws L.uriQuery
   describe "uriFragment" $ lensLaws L.uriFragment
   describe "authUserInfo" $ lensLaws L.authUserInfo

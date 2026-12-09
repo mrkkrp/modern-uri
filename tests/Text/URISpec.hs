@@ -53,7 +53,6 @@ spec = do
                     URI.authPort = Just 3000
                   },
             uriPath = path,
-            uriTrailingSlash = False,
             uriQuery = [],
             uriFragment = Nothing
           }
@@ -234,14 +233,11 @@ spec = do
       property $ \txt -> do
         pass <- URI.mkPassword txt
         URI.unRText pass `shouldBe` txt
-  describe "mkPathPiece" $ do
-    it "accepts valid path pieces" $
-      property $ \txt ->
-        not (T.null txt) ==> do
-          pp <- URI.mkPathPiece txt
-          URI.unRText pp `shouldBe` txt
-    it "rejects invalid path pieces" $
-      URI.mkPathPiece "" `shouldThrow` (== RTextException PathPiece "")
+  describe "mkPathPiece" $
+    it "lifts any text into path piece" $
+      property $ \txt -> do
+        pp <- URI.mkPathPiece txt
+        URI.unRText pp `shouldBe` txt
   describe "mkQueryKey" $
     it "lifts any text into query key" $
       property $ \txt -> do
@@ -321,6 +317,7 @@ spec = do
               ]
           )
     it "parses URIs with sub-domains that look like IPv4" $ do
+      root <- URI.mkPathPiece ""
       scheme <- URI.mkScheme "https"
       host <- URI.mkHost "104.155.144.4.sslip.io"
       let s = "https://104.155.144.4.sslip.io:443/"
@@ -334,8 +331,7 @@ spec = do
                     URI.authHost = host,
                     URI.authPort = Just 443
                   },
-            uriPath = [],
-            uriTrailingSlash = True,
+            uriPath = [root],
             uriQuery = [],
             uriFragment = Nothing
           }
@@ -356,7 +352,6 @@ spec = do
                     URI.authPort = Nothing
                   },
             uriPath = [ppetc, pphosts],
-            uriTrailingSlash = False,
             uriQuery = [],
             uriFragment = Nothing
           }
@@ -544,6 +539,19 @@ spec = do
         let uriWithSlash = "https://example.com/"
         uri <- URI.mkURI uriWithSlash
         URI.render uri `shouldBe` uriWithSlash
+    context "when a path without authority begins with an empty segment" $
+      it "is rendered so that it keeps no authority and its absoluteness" $
+        forM_ [(True, "/.//evil.com"), (False, ".//evil.com")] $
+          \(absolute, rendered) -> do
+            pieces <- traverse URI.mkPathPiece ["", "evil.com"]
+            let uri =
+                  URI.emptyURI
+                    { uriAuthority = Left absolute,
+                      uriPath = pieces
+                    }
+            URI.render uri `shouldBe` rendered
+            parsed <- URI.mkURI (URI.render uri)
+            uriAuthority parsed `shouldBe` Left absolute
     context "when URI has no path" $
       it "is rendered without trailing slash" $ do
         let uriWithoutSlash = "https://example.com"
@@ -694,7 +702,8 @@ parsing mk = do
         uri <- parsed (mk ("http://" <> h <> "/"))
         uriAuthority uri
           `shouldBe` Right (URI.Authority Nothing host Nothing)
-        uriPath uri `shouldBe` []
+        root <- URI.mkPathPiece ""
+        uriPath uri `shouldBe` [root]
   it "parses IPv6 literals"
     $ forM_
       [ "[0123:4567:89ab:cdef:0:0:0:0]",
@@ -752,15 +761,27 @@ parsing mk = do
   it "tells the empty path from the path / after an authority" $ do
     withoutSlash <- parsed (mk "https://example.com")
     withSlash <- parsed (mk "https://example.com/")
-    (uriPath withoutSlash, uriTrailingSlash withoutSlash)
-      `shouldBe` ([], False)
-    (uriPath withSlash, uriTrailingSlash withSlash) `shouldBe` ([], True)
+    root <- URI.mkPathPiece ""
+    uriPath withoutSlash `shouldBe` []
+    uriPath withSlash `shouldBe` [root]
   it "tells the empty path from the path / without an authority" $ do
     nothing <- parsed (mk "")
-    root <- parsed (mk "/")
-    (uriAuthority nothing, uriTrailingSlash nothing)
-      `shouldBe` (Left False, False)
-    (uriAuthority root, uriTrailingSlash root) `shouldBe` (Left True, True)
+    slash <- parsed (mk "/")
+    root <- URI.mkPathPiece ""
+    (uriAuthority nothing, uriPath nothing) `shouldBe` (Left False, [])
+    (uriAuthority slash, uriPath slash) `shouldBe` (Left True, [root])
+  it "keeps empty path segments"
+    $ forM_
+      [ ("http://a//b", ["", "b"]),
+        ("http://a/b/", ["b", ""]),
+        ("//h//", ["", ""]),
+        ("a//b/", ["a", "", "b", ""])
+      ]
+    $ \(s, segments) -> do
+      uri <- parsed (mk s)
+      expected <- traverse URI.mkPathPiece segments
+      uriPath uri `shouldBe` expected
+      URI.render uri `shouldBe` s
   it "accepts an empty port and leaves it out" $ do
     uri <- parsed (mk "http://example.com:/")
     fmap URI.authPort (uriAuthority uri) `shouldBe` Right Nothing
@@ -1060,7 +1081,6 @@ mkTestURI = do
                 URI.authPort = Just 443
               },
         uriPath = path,
-        uriTrailingSlash = False,
         uriQuery = [URI.QueryParam k v],
         uriFragment = Just fragment
       }

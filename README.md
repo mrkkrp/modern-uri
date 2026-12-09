@@ -27,10 +27,10 @@ The `modern-uri` package features:
   the `URI` data type (see `mkURI`) as well as seamlessly integrated into a
   bigger Megaparsec parser that consumes a strict `Text` (see `parser`) or
   strict `ByteString` (see `parserBs`).
-* The parser performs some normalization, for example it collapses
-  consecutive slashes. Some smart constructors such as `mkScheme` and
-  `mkHost` also perform normalization. So in a sense URIs are also
-  “normalized by construction” to some extent.
+* The parser performs some normalization, for example it converts the
+  scheme and the host to lower case. Some smart constructors such as
+  `mkScheme` and `mkHost` also perform normalization. So in a sense URIs
+  are also “normalized by construction” to some extent.
 * Fast rendering to strict `Text` and `ByteString` as well as to their
   respective `Builder` types and to `String`/`ShowS`.
 * An extensive set of lensy helpers for easier manipulation of the nested
@@ -63,7 +63,7 @@ it manually like so:
 λ> host <- URI.mkHost "markkarpov.com"
 λ> host
 "markkarpov.com"
-λ> let uri = URI.URI (Just scheme) (Right (URI.Authority Nothing host Nothing)) [] False [] Nothing
+λ> let uri = URI.URI (Just scheme) (Right (URI.Authority Nothing host Nothing)) [] [] Nothing
 λ> uri
 URI
   { uriScheme = Just "https",
@@ -76,7 +76,6 @@ URI
             }
         ),
     uriPath = [],
-    uriTrailingSlash = False,
     uriQuery = [],
     uriFragment = Nothing
   }
@@ -106,7 +105,6 @@ URI
             }
         ),
     uriPath = [],
-    uriTrailingSlash = False,
     uriQuery = [],
     uriFragment = Nothing
   }
@@ -136,7 +134,6 @@ URI
             }
         ),
     uriPath = [],
-    uriTrailingSlash = False,
     uriQuery = [],
     uriFragment = Nothing
   }

@@ -60,16 +60,20 @@
   address `::` and IPv6 addresses that end with an IPv4 address. [PR
   113](https://github.com/mrkkrp/modern-uri/pull/113).
 
-* `uriPath` is now `[RText 'PathPiece]`, and the trailing slash is in the
-  new field `uriTrailingSlash`, which an empty path can also have. So
-  `https://example.com/` and `https://example.com` are now parsed into
-  different URIs and rendered as they were, and `relativeTo` keeps the
-  slash of results such as `http://a/`. [PR
-  112](https://github.com/mrkkrp/modern-uri/pull/112).
+* `uriPath` is now `[RText 'PathPiece]`, the segments of the path as RFC
+  3986 has them, empty ones included: each segment of an absolute path
+  follows a slash, so `/` is `[""]` and a trailing slash is a final empty
+  segment. So `https://example.com/` and `https://example.com`, as well as
+  `http://a//b` and `http://a/b`, are now parsed into different URIs and
+  rendered as they were, and `relativeTo` keeps the slash of results such
+  as `http://a/`. `mkPathPiece` now accepts the empty piece. [PR
+  112](https://github.com/mrkkrp/modern-uri/pull/112), [PR
+  117](https://github.com/mrkkrp/modern-uri/pull/117).
 
-* The `uriPath` lens is now lawful, and `uriTrailingSlash` is now a lens
-  rather than a 0-1 traversal. [PR
-  112](https://github.com/mrkkrp/modern-uri/pull/112).
+* The `uriPath` lens is now lawful. The `uriTrailingSlash` traversal is
+  removed, since a trailing slash is now the last segment of the path.
+  [PR 112](https://github.com/mrkkrp/modern-uri/pull/112), [PR
+  117](https://github.com/mrkkrp/modern-uri/pull/117).
 
 * `relativeTo` no longer takes the query of the base for the reference `/`.
   [PR 112](https://github.com/mrkkrp/modern-uri/pull/112).

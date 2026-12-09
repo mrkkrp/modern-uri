@@ -184,7 +184,7 @@ genericRender URI{..} =
     [ rJust rScheme uriScheme,
       rJust rAuthority (either (const Nothing) Just uriAuthority),
       rAbsPathSlash uriAuthority uriPath,
-      rPath uriAuthority uriTrailingSlash uriPath,
+      rPath uriPath,
       rQuery uriQuery,
       rJust rFragment uriFragment
     ]
@@ -217,17 +217,20 @@ rUserInfo UserInfo{..} =
 {-# INLINE rUserInfo #-}
 
 rAbsPathSlash :: Either Bool a -> Render [RText 'PathPiece] b
-rAbsPathSlash (Left isAbsolute) _ = if isAbsolute then "/" else mempty
 rAbsPathSlash (Right _) [] = mempty
 rAbsPathSlash (Right _) (_ : _) = "/"
+rAbsPathSlash (Left isAbsolute) ps
+  -- Without an authority, a path must not begin with two slashes, which
+  -- would make it an authority, nor a relative one with a slash.
+  | x : _ : _ <- ps, T.null (unRText x) = if isAbsolute then "/./" else "./"
+  | isAbsolute = "/"
+  | otherwise = mempty
 {-# INLINE rAbsPathSlash #-}
 
-rPath :: Either Bool a -> Bool -> Render [RText 'PathPiece] b
-rPath (Right _) True [] = "/"
-rPath _ _ [] = mempty
-rPath _ trailingSlash (x : xs) =
+rPath :: Render [RText 'PathPiece] b
+rPath [] = mempty
+rPath (x : xs) =
   mconcat (intersperse "/" (renderTextEscaping 58 x : fmap renderText xs))
-    <> if trailingSlash then "/" else mempty
 {-# INLINE rPath #-}
 
 rQuery :: Render [QueryParam] b

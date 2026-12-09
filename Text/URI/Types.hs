@@ -31,7 +31,7 @@ module Text.URI.Types
     ParseExceptionBs (..),
 
     -- * Refined text
-    RText,
+    RText (..),
     RTextLabel (..),
     mkScheme,
     mkHost,
@@ -90,18 +90,15 @@ data URI = URI
     -- __Note__: before version /0.1.0.0/ type of 'uriAuthority' was
     -- @'Maybe' 'Authority'@
     uriAuthority :: Either Bool Authority,
-    -- | Path pieces, none for the empty path and the path @\/@
+    -- | Segments of the path, which may be empty; each segment of an
+    -- absolute path follows a slash, so @\/@ is @[\"\"]@ and a trailing
+    -- slash is a final empty segment, while the segments of a relative
+    -- path are separated by slashes
     --
-    -- __Note__: from version /0.2.0.0/ until /0.4.0.0/ type of 'uriPath'
-    -- was @Maybe (Bool, NonEmpty (RText 'PathPiece'))@, where the
-    -- 'Bool' was 'uriTrailingSlash' and an empty path had none
+    -- __Note__: from version /0.2.0.0/ until /1.0.0.0/ type of 'uriPath'
+    -- was @Maybe (Bool, NonEmpty (RText 'PathPiece'))@, which had no empty
+    -- segments and held whether the path had a trailing slash in the 'Bool'
     uriPath :: [RText 'PathPiece],
-    -- | Whether the path ends with a slash, as @\/@ and @a\/@ do; without
-    -- an authority, an empty path ends with a slash exactly when it is
-    -- absolute, see 'uriAuthority'
-    --
-    -- @since 0.4.0.0
-    uriTrailingSlash :: Bool,
     -- | Query parameters, RFC 3986 does not define the inner organization
     -- of the query string, so we deconstruct it following RFC 1866 here;
     -- every part between ampersands is a parameter, so the empty query
@@ -119,11 +116,15 @@ instance Arbitrary URI where
   arbitrary = do
     uriScheme <- arbitrary
     uriAuthority <- arbitrary
-    uriPath <- arbitrary
-    uriTrailingSlash <-
-      case (uriAuthority, uriPath) of
-        (Left absolute, []) -> return absolute
-        _ -> arbitrary
+    pieces <- arbitrary
+    -- Without an authority, a path cannot begin with an empty segment that
+    -- other segments follow, and the absolute path / is a single one.
+    let uriPath = case uriAuthority of
+          Right _ -> pieces
+          Left absolute ->
+            case dropWhile (T.null . unRText) pieces of
+              [] -> [RText "" | absolute]
+              ps -> ps
     uriQuery <- arbitrary
     uriFragment <- arbitrary
     return URI{..}
@@ -409,12 +410,12 @@ mkPathPiece :: MonadThrow m => Text -> m (RText 'PathPiece)
 mkPathPiece = mkRText
 
 instance RLabel 'PathPiece where
-  rcheck Proxy = not . T.null
+  rcheck Proxy = const True
   rnormalize Proxy = id
   rlabel Proxy = PathPiece
 
 instance Arbitrary (RText 'PathPiece) where
-  arbitrary = arbText' mkPathPiece
+  arbitrary = arbText mkPathPiece
 
 -- | Lift a 'Text' value into @'RText' 'QueryKey'@.
 --
@@ -565,11 +566,6 @@ isUnreservedChar x =
 -- arbitrary 'Text' value into a refined type.
 arbText :: (Text -> Maybe (RText l)) -> Gen (RText l)
 arbText f = fromJust . f . T.pack <$> listOf arbitrary
-
--- | Like 'arbText', but the lifting function will be given a non-empty
--- arbitrary 'Text' value.
-arbText' :: (Text -> Maybe (RText l)) -> Gen (RText l)
-arbText' f = fromJust . f . T.pack <$> listOf1 arbitrary
 
 ----------------------------------------------------------------------------
 -- TH lifting helpers

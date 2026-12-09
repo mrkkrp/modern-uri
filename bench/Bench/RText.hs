@@ -50,8 +50,7 @@ benchmarks =
         ["exa mple.com", "[::1", "[1::2::3]", "host/path"],
       constructing "mkUsername" URI.mkUsername ["mark", "", "ü@:"],
       constructing "mkPassword" URI.mkPassword ["", "secret", "p@ss:wörd"],
-      constructing "mkPathPiece" URI.mkPathPiece ["docs", "café", "a b"],
-      constructing "mkPathPiece failure" URI.mkPathPiece [""],
+      constructing "mkPathPiece" URI.mkPathPiece ["docs", "", "a b"],
       constructing "mkQueryKey" URI.mkQueryKey ["q", "", "ключ"],
       constructing "mkQueryValue" URI.mkQueryValue ["", "modern uri", "&="],
       constructing "mkFragment" URI.mkFragment ["", "section-3.2.1", "§"]

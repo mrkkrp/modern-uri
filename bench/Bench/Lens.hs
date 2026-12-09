@@ -24,7 +24,6 @@ benchmarks =
       modifying "uriAuthority" L.uriAuthority (either (Left . not) Right),
       modifying "uriPath" L.uriPath (<> [pathPiece]),
       viewing "isPathAbsolute" L.isPathAbsolute,
-      modifying "uriTrailingSlash" L.uriTrailingSlash not,
       modifying "uriQuery" L.uriQuery (<> [URI.QueryFlag queryKey]),
       modifying "uriFragment" L.uriFragment (<|> Just fragment),
       modifying
