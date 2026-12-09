@@ -580,7 +580,7 @@ spec = do
         URI.render uri `shouldBe` mailtoUri
     context "when a path segment has @" $
       it "does not escape it whatever the scheme" $
-        forM_ ["mailto", "http"] $ \s -> do
+        forM_ ["mailto", "cid", "http"] $ \s -> do
           scheme <- URI.mkScheme s
           piece <- URI.mkPathPiece "john.smith@example.org"
           let uri = URI.emptyURI{uriScheme = Just scheme, uriPath = [piece]}
@@ -1035,6 +1035,14 @@ parsing mk = do
         "data:text/plain;charset=utf-8,caf%C3%A9%20au%20lait",
         "data:application/vnd-xxx-query,select_vcount,fcol_from_fieldtable\
         \/local"
+      ]
+    $ \s -> do
+      uri <- parsed (mk s)
+      URI.render uri `shouldBe` s
+  it "keeps cid and mid URIs as they are"
+    $ forM_
+      [ "cid:foo4*foo1@bar.net",
+        "mid:960830.1639@XIson.com/partA.960830.1639@XIson.com"
       ]
     $ \s -> do
       uri <- parsed (mk s)
