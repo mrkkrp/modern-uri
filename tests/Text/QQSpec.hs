@@ -37,13 +37,13 @@ spec = do
       runQ (quoteType QQ.uri "") `shouldThrow` errorCall unsupported
       runQ (quoteDec QQ.uri "") `shouldThrow` errorCall unsupported
     it "works as an expression" $ do
-      let uriQQ = [QQ.uri|https://markkarpov.com|]
-      uri <- mkURI "https://markkarpov.com"
+      let uriQQ = [QQ.uri|https://example.org|]
+      uri <- mkURI "https://example.org"
       uriQQ `shouldBe` uri
     it "works as a pattern" $
-      mkURI "https://markkarpov.com" >>= \case
+      mkURI "https://example.org" >>= \case
         [QQ.uri|https://haskell.org|] -> shouldNotMatch
-        [QQ.uri|https://markkarpov.com|] -> return ()
+        [QQ.uri|https://example.org|] -> return ()
         _ -> shouldHaveMatchedAlready
 
   describe "scheme" $ do
@@ -69,13 +69,13 @@ spec = do
            (quoteExp QQ.host "exa mple.com" >> [|shouldNotCompile|])
        )
     it "works as an expression" $ do
-      let hostQQ = [QQ.host|markkarpov.com|]
-      host <- mkHost "markkarpov.com"
+      let hostQQ = [QQ.host|example.org|]
+      host <- mkHost "example.org"
       hostQQ `shouldBe` host
     it "works as a pattern" $ do
-      mkHost "markkarpov.com" >>= \case
+      mkHost "example.org" >>= \case
         [QQ.host|haskell.org|] -> shouldNotMatch
-        [QQ.host|markkarpov.com|] -> return ()
+        [QQ.host|example.org|] -> return ()
         _ -> shouldHaveMatchedAlready
 
   describe "username" $ do

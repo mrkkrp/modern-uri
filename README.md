@@ -5,13 +5,20 @@
 [![Stackage Nightly](https://www.stackage.org/package/modern-uri/badge/nightly)](https://www.stackage.org/nightly/package/modern-uri)
 [![Stackage LTS](https://www.stackage.org/package/modern-uri/badge/lts)](https://www.stackage.org/lts/package/modern-uri)
 
+* [Features](#features)
+* [Quick start](#quick-start)
+    * [Construction of `URI`s](#construction-of-uris)
+    * [Inspection and manipulation](#inspection-and-manipulation)
+    * [Rendering](#rendering)
+* [Differences from RFC 3986](#differences-from-rfc-3986)
+* [Contribution](#contribution)
+* [License](#license)
+
 This is a modern library for working with URIs in Haskell as per RFC 3986:
 
 https://tools.ietf.org/html/rfc3986
 
 ## Features
-
-The `modern-uri` package features:
 
 * Correct by construction `URI` data type. The correctness is ensured by
   making sure that every sub-component of the `URI` record cannot be
@@ -21,49 +28,29 @@ The `modern-uri` package features:
   contain characters outside of the ASCII range (i.e. Unicode). This allows
   for easier manipulation of `URI`s, while encoding and decoding headaches
   are handled by the parsers and renderers for you.
+* Every component also remembers how it is spelled in the URI, so a parsed
+  URI renders back as it was written, except for the normalization that RFC
+  3986 allows. Two `URI`s are equal when RFC 3986 deems them equivalent,
+  with the few exceptions listed in [Differences from RFC
+  3986](#differences-from-rfc-3986).
 * Absolute and relative URIs differ only by the scheme component: if it's
   `Nothing`, then the URI is relative, otherwise it's absolute.
-* A Megaparsec parser that can be used as a standalone smart constructor for
-  the `URI` data type (see `mkURI`) as well as seamlessly integrated into a
-  bigger Megaparsec parser that consumes a strict `Text` (see `parser`) or
-  strict `ByteString` (see `parserBs`).
-* The parser performs some normalization, for example it converts the
-  scheme and the host to lower case. Some smart constructors such as
-  `mkScheme` and `mkHost` also perform normalization. So in a sense URIs
-  are also “normalized by construction” to some extent.
-* Fast rendering to strict `Text` and `ByteString` as well as to their
-  respective `Builder` types and to `String`/`ShowS`.
-* An extensive set of lensy helpers for easier manipulation of the nested
-  data types (see `Text.URI.Lens`).
-* Quasi-quoters for compile-time construction of the `URI` data type and
-  refined text types (see `Text.URI.QQ`).
+* The parsers normalize URIs as RFC 3986 allows: they convert the scheme and
+  the host to lower case, write percent-encodings in upper case, and decode
+  percent-encoded unreserved characters. `mkScheme` and `mkHost` also
+  convert to lower case. So in a sense URIs are also “normalized by
+  construction” to some extent.
 
 ## Quick start
 
-The `modern-uri` package serves three main purposes:
-
-* Construction of the `URI` data type.
-* Inspection and manipulation of the `URI` data type (in the sense of
-  changing its parts).
-* Rendering of `URI`s.
-
-Let's walk through every operation quickly.
-
 ### Construction of `URI`s
 
-There are four ways to create a `URI` value. First off, one could assemble
-it manually like so:
+The smart constructor `mkURI` parses a `URI`:
 
 ```haskell
 λ> :set -XOverloadedStrings
 λ> import qualified Text.URI as URI
-λ> scheme <- URI.mkScheme "https"
-λ> scheme
-"https"
-λ> host <- URI.mkHost "markkarpov.com"
-λ> host
-"markkarpov.com"
-λ> let uri = URI.URI (Just scheme) (Right (URI.Authority Nothing host Nothing)) [] [] Nothing
+λ> uri <- URI.mkURI "https://example.org"
 λ> uri
 URI
   { uriScheme = Just "https",
@@ -71,36 +58,7 @@ URI
       Right
         ( Authority
             { authUserInfo = Nothing,
-              authHost = "markkarpov.com",
-              authPort = Nothing
-            }
-        ),
-    uriPath = [],
-    uriQuery = [],
-    uriFragment = Nothing
-  }
-```
-
-In this library we use quite a few refined text values. They only can be
-constructed by using smart constructors like `mkScheme :: MonadThrow m =>
-Text -> m (RText 'Scheme)`. For example, if argument to `mkScheme` is not a
-valid scheme, an exception will be thrown. Note that monads such as `Maybe`
-are also instances of the `MonadThrow` type class, and so the smart
-constructors can be used in a pure environment as well.
-
-There is a smart constructor that can make an entire `URI` too; it's called
-(unsurprisingly) `mkURI`:
-
-```haskell
-λ> uri <- URI.mkURI "https://markkarpov.com"
-λ> uri
-URI
-  { uriScheme = Just "https",
-    uriAuthority =
-      Right
-        ( Authority
-            { authUserInfo = Nothing,
-              authHost = "markkarpov.com",
+              authHost = "example.org",
               authPort = Nothing
             }
         ),
@@ -112,54 +70,42 @@ URI
 
 If the argument of `mkURI` is not a valid URI, then an exception will be
 thrown. The exception will contain full context and the actual parse error.
+The Megaparsec parsers behind `mkURI` are available too, `parser` for strict
+`Text` and `parserBs` for strict `ByteString`.
 
-If some refined text value or `URI` is known statically at compile time, we
-can use Template Haskell, namely the “quasi quotes” feature. To do so import
-the `Text.URI.QQ` module and enable the `QuasiQuotes` language extension,
-like so:
+The same `URI` can be assembled from its components:
+
+```haskell
+λ> scheme <- URI.mkScheme "https"
+λ> host <- URI.mkHost "example.org"
+λ> let uri = URI.URI (Just scheme) (Right (URI.Authority Nothing host Nothing)) [] [] Nothing
+```
+
+In this library we use quite a few refined text values. They only can be
+constructed by using smart constructors. `mkScheme` and `mkHost` check their
+argument: `mkScheme :: MonadThrow m => Text -> m (RText 'Scheme)` throws an
+exception if its argument is not a valid scheme. Note that monads such as
+`Maybe` are also instances of the `MonadThrow` type class, and so these
+smart constructors can be used in a pure environment as well. The other
+components can hold any text, so their smart constructors, such as
+`mkPathPiece :: Text -> RText 'PathPiece`, cannot fail, and their text is
+percent-encoded where needed in the rendered URI.
+
+If a `URI` or a refined text value is known at compile time, the
+quasi-quoters of the `Text.URI.QQ` module can construct it, so that an
+invalid one is a compilation error rather than an exception:
 
 ```haskell
 λ> :set -XQuasiQuotes
 λ> import qualified Text.URI.QQ as QQ
-λ> let uri = [QQ.uri|https://markkarpov.com|]
-λ> uri
-URI
-  { uriScheme = Just "https",
-    uriAuthority =
-      Right
-        ( Authority
-            { authUserInfo = Nothing,
-              authHost = "markkarpov.com",
-              authPort = Nothing
-            }
-        ),
-    uriPath = [],
-    uriQuery = [],
-    uriFragment = Nothing
-  }
+λ> let uri = [QQ.uri|https://example.org|]
 ```
-
-Note how the value returned by the `uri` quasi quote is pure; its
-construction cannot fail, because when there is an invalid URI inside the
-quote it's a compilation error. The `Text.URI.QQ` module has quasi-quoters
-for scheme, host, and other components.
-
-Finally, the package provides two Megaparsec parsers: `parser` and
-`parserBs`. The first works on strict `Text`, while the other one works on
-strict `ByteString`s. You can use the parsers in a bigger Megaparsec parser
-to parse `URI`s.
 
 ### Inspection and manipulation
 
 Although one could use record syntax directly, possibly with language
 extensions like `RecordWildcards`, the best way to inspect and edit parts of
-`URI` is with lenses. The lenses can be found in the `Text.URI.Lens` module.
-If you have never used the
-[`lens`](https://hackage.haskell.org/package/lens) library, you could
-probably start by reading/watching materials suggested in the library
-description on Hackage.
-
-Here are some examples, just to show off what you can do:
+`URI` is with the lenses of the `Text.URI.Lens` module:
 
 ```haskell
 λ> import Text.URI.Lens
@@ -178,39 +124,62 @@ True
 -- etc.
 ```
 
+`Text.URI` also has functions for common changes: `relativeTo` resolves a
+reference against a base `URI` as RFC 3986 says, `makeAbsolute` adds a
+scheme to a `URI` that lacks one, and `appendPath` appends segments to a
+path.
+
 ### Rendering
 
-Rendering turns a `URI` into a sequence of bytes or characters. Currently
-the following options are available:
-
-* `render` for rendering to strict `Text`.
-* `render'` for rendering to text `Builder`. It's possible to turn that into
-  lazy `Text` by using the `toLazyText` function from
-  `Data.Text.Lazy.Builder`.
-* `renderBs` for rendering to strict `ByteString`.
-* `renderBs'` for rendering to byte string `Builder`. Similarly it's
-  possible to get a lazy `ByteString` from that by using the
-  `toLazyByteString` function from `Data.ByteString.Builder`.
-* `renderStr` can be used to render to `String`. Sometimes it's handy. The
-  render uses difference lists internally so it's not that slow, but in
-  general I'd advise avoiding `String`s.
-* `renderStr'` returns `ShowS`, which is just a synonym for `String ->
-  String`—a function that prepends the result of rendering to a given
-  `String`. This is useful when the `URI` you want to render is a part of a
-  bigger output, just like with the builders mentioned above.
-
-Examples:
+`render`, `renderBs`, and `renderStr` render a `URI` to strict `Text`,
+strict `ByteString`, and `String`, while `render'`, `renderBs'`, and
+`renderStr'` give a text `Builder`, a byte string `Builder`, and `ShowS` for
+when the `URI` is part of a bigger output:
 
 ```haskell
-λ> uri <- mkURI "https://markkarpov.com/posts.html"
-λ> render uri
-"https://markkarpov.com/posts.html"
-λ> renderBs uri
-"https://markkarpov.com/posts.html"
-λ> renderStr uri
-"https://markkarpov.com/posts.html"
--- etc.
+λ> uri <- URI.mkURI "https://example.org/posts.html"
+λ> URI.render uri
+"https://example.org/posts.html"
+λ> URI.renderBs uri
+"https://example.org/posts.html"
+λ> URI.renderStr uri
+"https://example.org/posts.html"
 ```
+
+## Differences from RFC 3986
+
+The parsers accept exactly the URI references of RFC 3986 that a `URI` can
+represent, and parsing a URI and rendering it back gives the URI as RFC 3986
+normalizes it. The test suite checks the parsers against the grammar of RFC
+3986, and the renderers and `relativeTo` against its algorithms run on
+strings. These are the differences that remain:
+
+* The parsers reject three kinds of valid URIs:
+  * those with percent-encoded bytes that are not UTF-8, such as `%FF`,
+    since components are `Text`;
+  * those whose host percent-encodes an ASCII character that `mkHost` does
+    not accept, such as `exa%20mple.com`;
+  * those whose port does not fit in `Word`.
+* A port loses its leading zeros, so `:080` becomes `:80`, since it is a
+  `Word`.
+* A host is converted to lower case with the Unicode rules, even where it
+  percent-encodes a character that is not ASCII, so `%C3%89` (`É`) becomes
+  `%C3%A9` (`é`), while the case normalization of RFC 3986 does not reach
+  into percent-encoded bytes.
+* The query is split into parameters at `&` and `=`, and `+` stands for a
+  space in the text of its keys and values, as in HTML forms, since RFC 3986
+  does not define the structure of the query. A parsed query still renders
+  as it was written.
+* A path without an authority that begins with an empty segment is rendered
+  after `/.` or `./`, as in `/.//a`, since `//` would start an authority.
+  RFC 3986 leaves this case open, and removing dot segments gives the path
+  back.
+
+Equality of `URI`s follows the case and percent-encoding normalization of
+RFC 3986 and leaves out an empty port, as section 6.2.3 recommends, but it
+does not remove dot segments or apply the rules of particular schemes:
+`http://a/./b` and `http://a/b`, as well as `http://example.com` and
+`http://example.com/`, are different `URI`s.
 
 ## Contribution
 
