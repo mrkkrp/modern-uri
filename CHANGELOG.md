@@ -1,5 +1,10 @@
 ## Unreleased
 
+* The parsers now reject a relative-path reference whose first segment has
+  a colon, such as `.:a` or `1a:b`, which RFC 3986 does not allow, since
+  the segment could be taken for a scheme. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * The parsers and `mkHost` now accept IP future literals whose version
   has more than one hexadecimal digit or whose `v` is in upper case, as
   in `[v1a.x]` and `[V1.x]`, which RFC 3986 allows. [PR

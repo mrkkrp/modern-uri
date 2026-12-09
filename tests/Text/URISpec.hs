@@ -782,6 +782,13 @@ parsing mk = do
     host <- URI.mkHost "a,b;c=d!"
     fmap URI.authHost (uriAuthority uri) `shouldBe` Right host
     URI.render uri `shouldBe` "http://a,b;c=d!/"
+  it "rejects a colon in the first segment of a relative-path reference" $
+    forM_ ["::", ":a", ".:a", "1a:b", "%41:b"] $ \s ->
+      mk s `shouldSatisfy` isLeft
+  it "accepts a colon in other segments and after a scheme or a slash" $
+    forM_ ["./a:b", "a/b:c", "/a:b", "a:b:c", "//h/a:b"] $ \s -> do
+      uri <- parsed (mk s)
+      parsed (mk (URI.render uri)) `shouldReturn` uri
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
   it "accepts the greatest port that fits in Word" $ do

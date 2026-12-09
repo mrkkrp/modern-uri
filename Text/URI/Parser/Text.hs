@@ -58,7 +58,8 @@ parser :: MonadParsec e Text m => m URI
 parser = do
   uriScheme <- optional (try pScheme)
   mauth <- optional pAuthority
-  (absPath, uriPath, uriTrailingSlash) <- pPath (isJust mauth)
+  (absPath, uriPath, uriTrailingSlash) <-
+    pPath (isJust uriScheme) (isJust mauth)
   uriQuery <- option [] pQuery
   uriFragment <- optional pFragment
   let uriAuthority = maybe (Left absPath) Right mauth
@@ -128,8 +129,9 @@ pUserInfo = do
 pPath ::
   MonadParsec e Text m =>
   Bool ->
+  Bool ->
   m (Bool, [RText 'PathPiece], Bool)
-pPath hasAuth = do
+pPath hasScheme hasAuth = do
   doubleSlash <- lookAhead (option False (True <$ string "//"))
   when (doubleSlash && not hasAuth) $
     (unexpected . Tokens . NE.fromList) "//"
@@ -138,6 +140,10 @@ pPath hasAuth = do
         if T.null x
           then Just Nothing
           else Just <$> mkPathPiece x
+  -- A colon in the first segment of a relative-path reference would make
+  -- it a scheme.
+  unless (hasScheme || hasAuth || absPath) . void . lookAhead $
+    takeWhileP Nothing isSegmentNcChar *> notFollowedBy (char ':')
   -- After an authority, the path is either empty or begins with a slash.
   (maybePieces, trailingSlash) <-
     if hasAuth && not absPath
@@ -182,6 +188,12 @@ pFragment = do
 
 ----------------------------------------------------------------------------
 -- Helpers
+
+-- | Whether a character can occur in the first segment of a relative-path
+-- reference, taking a percent sign for the start of a percent-encoded byte.
+isSegmentNcChar :: Char -> Bool
+isSegmentNcChar x =
+  isAscii x && isAlphaNum x || x `elem` ("-._~!$&'()*+,;=@%" :: String)
 
 -- | Whether a character can occur in user info, taking a percent sign for
 -- the start of a percent-encoded byte.
