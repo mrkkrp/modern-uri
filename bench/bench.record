@@ -244,6 +244,7 @@ renderStr         4636512       5391074  renderStr'
 renderStr          483232        547810  scheme
 renderStr          628032        736040  trailing slash
 renderStr          806432        912593  username
+resolution         189152        407830  appendPath
 resolution          70432        255549  makeAbsolute
 resolution        1264832       2644367  relativeTo abnormal
 resolution        1417632       2783954  relativeTo normal

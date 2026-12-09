@@ -1,5 +1,11 @@
 ## Unreleased
 
+* The new `appendPath` appends path segments to the path of a `URI`,
+  taking all of it for a directory, unlike `relativeTo`, so that `some`
+  and `subdir` appended to `https://example.org/pub` give
+  `https://example.org/pub/some/subdir`. [PR
+  118](https://github.com/mrkkrp/modern-uri/pull/118).
+
 * `relativeTo` now follows section 5.2 of RFC 3986 where it did not: it
   keeps the path of the base as it is, dot segments included, for a
   reference with an empty path, and it removes dot segments from a

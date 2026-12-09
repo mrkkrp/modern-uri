@@ -8,8 +8,8 @@ import Lynceus
 import Bench.Utils
 import Text.URI qualified as URI
 
--- | 'URI.relativeTo' on the examples of RFC 3986 and on other bases, and
--- 'URI.makeAbsolute'.
+-- | 'URI.relativeTo' on the examples of RFC 3986 and on other bases,
+-- 'URI.makeAbsolute', and 'URI.appendPath'.
 benchmarks :: Group
 benchmarks =
   group
@@ -26,12 +26,16 @@ benchmarks =
         (nf (fmap (`URI.relativeTo` relativeBase)) normal),
       bench
         "makeAbsolute"
-        (nf (fmap (URI.makeAbsolute scheme)) (uri <$> corpus))
+        (nf (fmap (URI.makeAbsolute scheme)) (uri <$> corpus)),
+      bench
+        "appendPath"
+        (nf (fmap (URI.appendPath pieces)) (uri <$> corpus))
     ]
   where
     base = uri "http://a/b/c/d;p?q"
     relativeBase = uri "//a/b/c/d;p?q"
     scheme = either (error . show) id (URI.mkScheme "https")
+    pieces = either (error . show) id (traverse URI.mkPathPiece ["a", "b"])
     normal = references normalExamples
     abnormal = references abnormalExamples
     references = concat . replicate 100 . fmap uri
