@@ -89,16 +89,32 @@ pAuthority = do
   void (string "//")
   authUserInfo <- optional pUserInfo
   authHost <- liftR "host" mkHost pHost
-  authPort <- optional (char 58 *> L.decimal)
+  authPort <- optional (char 58 *> pPort)
   return Authority{..}
 {-# INLINE pAuthority #-}
+
+pPort :: MonadParsec e ByteString m => m Word
+pPort = do
+  s <- getInput
+  o <- getOffset
+  x <- L.decimal
+  if x > toInteger (maxBound :: Word)
+    then do
+      o' <- getOffset
+      setOffset o
+      failure
+        (Tokens <$> NE.nonEmpty (B.unpack (B.take (o' - o) s)))
+        (S.singleton (Label (NE.fromList expecting)))
+    else return (fromInteger x)
+  where
+    expecting = "port number from 0 to " ++ show (maxBound :: Word)
+{-# INLINE pPort #-}
 
 -- | Parser that can parse host names.
 pHost :: MonadParsec e ByteString m => m [Word8]
 pHost =
   choice
     [ try (asConsumed ipLiteral),
-      try (asConsumed ipv4Address),
       regName
     ]
   where
@@ -107,16 +123,6 @@ pHost =
     ipLiteral =
       between (char 91) (char 93) $
         try ipv6Address <|> ipvFuture
-    octet = do
-      o <- getOffset
-      (toks, x) <- match L.decimal
-      when (x >= (256 :: Integer)) $ do
-        setOffset o
-        failure
-          (fmap Tokens . NE.nonEmpty . B.unpack $ toks)
-          (E.singleton . Label . NE.fromList $ "decimal number from 0 to 255")
-    ipv4Address =
-      count 3 (octet <* char 46) *> octet
     ipv6Address = do
       o <- getOffset
       (toks, xs) <- match $ do
@@ -188,13 +194,17 @@ pPath hasAuth = do
         if T.null x
           then Just Nothing
           else Just <$> mkPathPiece x
-  (maybePieces, trailingSlash) <- flip runStateT False $
-    flip sepBy (char 47) $
-      liftR "path piece" mkPathPiece' $
-        label "path piece" $ do
-          x <- many pchar
-          put (null x)
-          return x
+  -- After an authority, the path is either empty or begins with a slash.
+  (maybePieces, trailingSlash) <-
+    if hasAuth && not absPath
+      then return ([], False)
+      else flip runStateT False $
+        flip sepBy (char 47) $
+          liftR "path piece" mkPathPiece' $
+            label "path piece" $ do
+              x <- many pchar
+              put (null x)
+              return x
   let pieces = catMaybes maybePieces
   return
     ( absPath,

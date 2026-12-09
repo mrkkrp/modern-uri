@@ -1,3 +1,17 @@
+## Unreleased
+
+* The parsers now reject a path that follows an authority without a slash,
+  such as the `a` in `http://example.com:80a`, instead of inserting the
+  slash. [PR 111](https://github.com/mrkkrp/modern-uri/pull/111).
+
+* The ByteString parser no longer takes the IPv4 address at the start of a
+  host such as `104.155.144.4.sslip.io` for the whole host and the rest of
+  it for a path. [PR 111](https://github.com/mrkkrp/modern-uri/pull/111).
+
+* The parsers now reject ports that do not fit in `Word` instead of
+  wrapping them around. [PR
+  111](https://github.com/mrkkrp/modern-uri/pull/111).
+
 ## 0.3.6.1
 
 * Host now can contain unreserved characters rather than simply alpha

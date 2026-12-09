@@ -3,14 +3,17 @@
 
 module Text.URISpec (spec) where
 
+import Control.Exception (SomeException, throwIO)
 import Control.Monad
 import Data.ByteString (ByteString)
+import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe (isJust, isNothing)
 import Data.String (IsString (..))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Void
 import Test.Hspec
 import Test.Hspec.Megaparsec
@@ -26,6 +29,7 @@ instance Arbitrary Text where
 spec :: Spec
 spec = do
   describe "mkURI" $ do
+    parsing URI.mkURI
     it "accepts valid URIs" $ do
       uri <- mkTestURI
       URI.mkURI testURI `shouldReturn` uri
@@ -67,6 +71,7 @@ spec = do
           s = "что-то"
       URI.mkURI s `shouldThrow` (== URI.ParseException b)
   describe "mkURIBs" $ do
+    parsing (URI.mkURIBs . TE.encodeUtf8)
     it "accepts valid URIs" $ do
       uri <- mkTestURI
       URI.mkURIBs testURI `shouldReturn` uri
@@ -226,7 +231,6 @@ spec = do
                 etok ':',
                 etok '?',
                 etok '[',
-                elabel "path piece",
                 elabel "unreserved character",
                 elabel "username",
                 eeof
@@ -302,6 +306,17 @@ spec = do
                 elabel "host that can be decoded as UTF-8"
               ]
           )
+    it "rejects ports that do not fit in Word" $ do
+      let port = show (toInteger (maxBound :: Word) + 1)
+      parse urip "" ("http://a:" <> T.pack port <> "/")
+        `shouldFailWith` err
+          9
+          ( mconcat
+              [ utoks (T.pack port),
+                elabel "digit",
+                elabel ("port number from 0 to " <> show (maxBound :: Word))
+              ]
+          )
   describe "render" $ do
     it "sort of works" $
       fmap URI.render mkTestURI `shouldReturn` testURI
@@ -370,6 +385,28 @@ spec = do
 
 ----------------------------------------------------------------------------
 -- Helpers
+
+-- | What both parsers do, given a parser that runs one of them.
+parsing :: (Text -> Either SomeException URI) -> Spec
+parsing mk = do
+  it "parses hosts that start with an IPv4 address" $
+    forM_ ["104.155.144.4.sslip.io", "1.2.3.4-foo.example", "1.2.3.45x"] $
+      \h -> do
+        host <- URI.mkHost h
+        uri <- either throwIO return (mk ("http://" <> h <> "/"))
+        uriAuthority uri
+          `shouldBe` Right (URI.Authority Nothing host Nothing)
+        uriPath uri `shouldBe` Nothing
+  it "rejects a path without a slash after the authority" $ do
+    mk "http://example.com:80a" `shouldSatisfy` isLeft
+    mk "http://@example.com/" `shouldSatisfy` isLeft
+  it "accepts the greatest port that fits in Word" $ do
+    let port = show (maxBound :: Word)
+    uri <- either throwIO return (mk ("http://a:" <> T.pack port))
+    fmap URI.authPort (uriAuthority uri) `shouldBe` Right (Just maxBound)
+  it "rejects ports that do not fit in Word" $ do
+    let port = show (toInteger (maxBound :: Word) + 1)
+    mk ("http://a:" <> T.pack port) `shouldSatisfy` isLeft
 
 -- | Construct a test URI.
 mkTestURI :: IO URI
