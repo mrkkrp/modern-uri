@@ -145,8 +145,8 @@ pHost =
     octet = takeWhile1P Nothing isDigit >>= guard . isDecOctet
     colon = try (char 58 <* notFollowedBy (char 58))
     ipvFuture = do
-      void (char 118)
-      void hexDigitChar
+      void (char' 118)
+      skipSome hexDigitChar
       void (char 46)
       skipSome (unreservedChar <|> subDelimChar <|> char 58)
     regName =

@@ -530,7 +530,7 @@ arbHost =
       intercalate "." . fmap (`showInt` "")
         <$> vectorOf 4 (arbitrary :: Gen Word8)
     ipvFuture = do
-      v <- oneof [choose ('0', '9'), choose ('a', 'f')]
+      v <- listOf1 (oneof [choose ('0', '9'), choose ('a', 'f')])
       xs <-
         listOf1 $
           frequency
@@ -539,7 +539,7 @@ arbHost =
               (2, choose ('0', '9')),
               (2, elements "-._~!$&'()*+,;=:")
             ]
-      return ("v" ++ [v] ++ "." ++ xs)
+      return ("v" ++ v ++ "." ++ xs)
     domainLabel = do
       let g = arbitrary `suchThat` isUnreservedChar
       x <- g

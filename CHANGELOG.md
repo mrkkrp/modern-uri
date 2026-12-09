@@ -1,5 +1,10 @@
 ## Unreleased
 
+* The parsers and `mkHost` now accept IP future literals whose version
+  has more than one hexadecimal digit or whose `v` is in upper case, as
+  in `[v1a.x]` and `[V1.x]`, which RFC 3986 allows. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * The parsers and `mkHost` now accept sub-delimiters in registered names,
   as in `http://a,b;c=d/`, which RFC 3986 allows. [PR
   116](https://github.com/mrkkrp/modern-uri/pull/116).

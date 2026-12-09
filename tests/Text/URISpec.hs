@@ -188,6 +188,8 @@ spec = do
     it "accepts valid IP future literals" $ do
       URI.mkHost "[va.something]" `shouldRText` "[va.something]"
       URI.mkHost "[v1.123-456]" `shouldRText` "[v1.123-456]"
+      URI.mkHost "[v1a.something]" `shouldRText` "[v1a.something]"
+      URI.mkHost "[V1.something]" `shouldRText` "[v1.something]"
     it "rejects invalid IP future literals" $
       URI.mkHost "[vv.something]"
         `shouldThrow` (== RTextException Host "[vv.something]")
@@ -711,7 +713,7 @@ parsing mk = do
       forAll ipv6Like $ \s ->
         isRight (mk ("http://[" <> T.pack s <> "]/")) `shouldBe` isIPv6 s
   it "parses IP future literals" $
-    forM_ ["[va.something]", "[v1.123-456]"] $ \h -> do
+    forM_ ["[va.something]", "[v1.123-456]", "[vff.a:b]"] $ \h -> do
       host <- URI.mkHost h
       uri <- parsed (mk ("http://" <> h <> "/"))
       fmap URI.authHost (uriAuthority uri) `shouldBe` Right host
