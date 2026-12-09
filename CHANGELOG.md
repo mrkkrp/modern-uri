@@ -1,5 +1,9 @@
 ## Unreleased
 
+* The parsers now report a percent-encoded sequence in a username or a
+  password that is not UTF-8 as such, instead of an error in the host or
+  the port. [PR 114](https://github.com/mrkkrp/modern-uri/pull/114).
+
 * The parsers and `mkHost` now accept the IPv6 address `::` and IPv6
   addresses that end with an IPv4 address, such as `::ffff:192.0.2.128`,
   and reject IPv6 addresses with a single leading colon or three colons in

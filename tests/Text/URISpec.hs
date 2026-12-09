@@ -358,6 +358,31 @@ spec = do
                 elabel "host that can be decoded as UTF-8"
               ]
           )
+    it "reports usernames that are not UTF-8" $
+      parse urip "" "http://caf%C3@example.com/"
+        `shouldFailWith` err
+          7
+          ( mconcat
+              [ utoks "caf%C3",
+                etok '%',
+                elabel "sub-delimiter",
+                elabel "unreserved character",
+                elabel "username that can be decoded as UTF-8"
+              ]
+          )
+    it "reports passwords that are not UTF-8" $
+      parse urip "" "http://user:caf%C3@example.com/"
+        `shouldFailWith` err
+          12
+          ( mconcat
+              [ utoks "caf%C3",
+                etok '%',
+                etok ':',
+                elabel "password that can be decoded as UTF-8",
+                elabel "sub-delimiter",
+                elabel "unreserved character"
+              ]
+          )
     it "rejects ports that do not fit in Word" $ do
       let port = show (toInteger (maxBound :: Word) + 1)
       parse urip "" ("http://a:" <> T.pack port <> "/")
@@ -427,6 +452,31 @@ spec = do
                 etok 46,
                 elabel "unreserved character",
                 elabel "host that can be decoded as UTF-8"
+              ]
+          )
+    it "reports usernames that are not UTF-8" $
+      parse uripBs "" "http://caf%C3@example.com/"
+        `shouldFailWith` err
+          7
+          ( mconcat
+              [ utoks "caf%C3",
+                etok 37,
+                elabel "sub-delimiter",
+                elabel "unreserved character",
+                elabel "username that can be decoded as UTF-8"
+              ]
+          )
+    it "reports passwords that are not UTF-8" $
+      parse uripBs "" "http://user:caf%C3@example.com/"
+        `shouldFailWith` err
+          12
+          ( mconcat
+              [ utoks "caf%C3",
+                etok 37,
+                etok 58,
+                elabel "password that can be decoded as UTF-8",
+                elabel "sub-delimiter",
+                elabel "unreserved character"
               ]
           )
     it "rejects ports that do not fit in Word" $ do
