@@ -351,13 +351,19 @@ class RLabel (l :: RTextLabel) where
 mkRText :: forall m l. (MonadThrow m, RLabel l) => Text -> m (RText l)
 mkRText txt =
   if rcheck lproxy txt
-    then return (RText txt' (percentEncode literal spaceAsPlus txt'))
+    then return (refine txt)
     else throwM (RTextException (rlabel lproxy) txt)
   where
     lproxy = Proxy :: Proxy l
+
+-- | Construct a refined text value without checking the text, which every
+-- text passes for some labels.
+refine :: forall l. RLabel l => Text -> RText l
+refine txt =
+  RText txt' (percentEncode (rliteral lproxy) (rspaceAsPlus lproxy) txt')
+  where
+    lproxy = Proxy :: Proxy l
     txt' = if rlowerCase lproxy then T.toLower txt else txt
-    literal = rliteral lproxy
-    spaceAsPlus = rspaceAsPlus lproxy
 
 -- | Construct a refined text value from text that a parser read, keeping
 -- its spelling.
@@ -444,9 +450,12 @@ instance Arbitrary (RText 'Host) where
 --
 -- This smart constructor does not perform any sort of normalization.
 --
+-- __Note__: before version /1.0.0.0/ this smart constructor returned its
+-- result in a 'MonadThrow' monad.
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-3.2.1>
-mkUsername :: MonadThrow m => Text -> m (RText 'Username)
-mkUsername = mkRText
+mkUsername :: Text -> RText 'Username
+mkUsername = refine
 
 instance RLabel 'Username where
   rcheck Proxy = const True
@@ -460,9 +469,12 @@ instance Arbitrary (RText 'Username) where
 --
 -- This smart constructor does not perform any sort of normalization.
 --
+-- __Note__: before version /1.0.0.0/ this smart constructor returned its
+-- result in a 'MonadThrow' monad.
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-3.2.1>
-mkPassword :: MonadThrow m => Text -> m (RText 'Password)
-mkPassword = mkRText
+mkPassword :: Text -> RText 'Password
+mkPassword = refine
 
 instance RLabel 'Password where
   rcheck Proxy = const True
@@ -476,9 +488,12 @@ instance Arbitrary (RText 'Password) where
 --
 -- This smart constructor does not perform any sort of normalization.
 --
+-- __Note__: before version /1.0.0.0/ this smart constructor returned its
+-- result in a 'MonadThrow' monad.
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-3.3>
-mkPathPiece :: MonadThrow m => Text -> m (RText 'PathPiece)
-mkPathPiece = mkRText
+mkPathPiece :: Text -> RText 'PathPiece
+mkPathPiece = refine
 
 instance RLabel 'PathPiece where
   rcheck Proxy = const True
@@ -492,9 +507,12 @@ instance Arbitrary (RText 'PathPiece) where
 --
 -- This smart constructor does not perform any sort of normalization.
 --
+-- __Note__: before version /1.0.0.0/ this smart constructor returned its
+-- result in a 'MonadThrow' monad.
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-3.4>
-mkQueryKey :: MonadThrow m => Text -> m (RText 'QueryKey)
-mkQueryKey = mkRText
+mkQueryKey :: Text -> RText 'QueryKey
+mkQueryKey = refine
 
 instance RLabel 'QueryKey where
   rcheck Proxy = const True
@@ -509,9 +527,12 @@ instance Arbitrary (RText 'QueryKey) where
 --
 -- This smart constructor does not perform any sort of normalization.
 --
+-- __Note__: before version /1.0.0.0/ this smart constructor returned its
+-- result in a 'MonadThrow' monad.
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-3.4>
-mkQueryValue :: MonadThrow m => Text -> m (RText 'QueryValue)
-mkQueryValue = mkRText
+mkQueryValue :: Text -> RText 'QueryValue
+mkQueryValue = refine
 
 instance RLabel 'QueryValue where
   rcheck Proxy = const True
@@ -526,9 +547,12 @@ instance Arbitrary (RText 'QueryValue) where
 --
 -- This smart constructor does not perform any sort of normalization.
 --
+-- __Note__: before version /1.0.0.0/ this smart constructor returned its
+-- result in a 'MonadThrow' monad.
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-3.5>
-mkFragment :: MonadThrow m => Text -> m (RText 'Fragment)
-mkFragment = mkRText
+mkFragment :: Text -> RText 'Fragment
+mkFragment = refine
 
 instance RLabel 'Fragment where
   rcheck Proxy = const True
@@ -637,8 +661,8 @@ isUnreservedChar x =
 
 -- | Make generator for refined text given how to lift a possibly empty
 -- arbitrary 'Text' value into a refined type.
-arbText :: (Text -> Maybe (RText l)) -> Gen (RText l)
-arbText f = fromJust . f . T.pack <$> listOf arbitrary
+arbText :: (Text -> RText l) -> Gen (RText l)
+arbText f = f . T.pack <$> listOf arbitrary
 
 ----------------------------------------------------------------------------
 -- TH lifting helpers

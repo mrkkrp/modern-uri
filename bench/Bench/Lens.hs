@@ -53,13 +53,13 @@ benchmarks =
     pathPieces = L.uriPath . traverse . L.unRText
     scheme = mk URI.mkScheme "https"
     host = mk URI.mkHost "example.org"
-    username = mk URI.mkUsername "admin"
-    password = mk URI.mkPassword "secret"
-    pathPiece = mk URI.mkPathPiece "index.html"
+    username = URI.mkUsername "admin"
+    password = URI.mkPassword "secret"
+    pathPiece = URI.mkPathPiece "index.html"
     queryKey = key "flag"
-    queryValue = mk URI.mkQueryValue "value"
-    fragment = mk URI.mkFragment "top"
-    key = mk URI.mkQueryKey
+    queryValue = URI.mkQueryValue "value"
+    fragment = URI.mkFragment "top"
+    key = URI.mkQueryKey
 
 -- | Measure modifying the targets of an optic in every URI of the corpus.
 modifying ::

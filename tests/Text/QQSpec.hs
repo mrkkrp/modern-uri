@@ -81,10 +81,10 @@ spec = do
   describe "username" $ do
     it "works as an expression" $ do
       let usernameQQ = [QQ.username|mark|]
-      username <- mkUsername "mark"
+      let username = mkUsername "mark"
       usernameQQ `shouldBe` username
     it "works as a pattern" $ do
-      mkUsername "mark" >>= \case
+      case mkUsername "mark" of
         [QQ.username|chris|] -> shouldNotMatch
         [QQ.username|mark|] -> return ()
         _ -> shouldHaveMatchedAlready
@@ -92,10 +92,10 @@ spec = do
   describe "password" $ do
     it "works as an expression" $ do
       let passwordQQ = [QQ.password|secret123|]
-      password <- mkPassword "secret123"
+      let password = mkPassword "secret123"
       passwordQQ `shouldBe` password
     it "works as a pattern" $ do
-      mkPassword "secret123" >>= \case
+      case mkPassword "secret123" of
         [QQ.password|secretXYZ|] -> shouldNotMatch
         [QQ.password|secret123|] -> return ()
         _ -> shouldHaveMatchedAlready
@@ -103,10 +103,10 @@ spec = do
   describe "pathPiece" $ do
     it "works as an expression" $ do
       let pathPieceQQ = [QQ.pathPiece|foo|]
-      pathPiece <- mkPathPiece "foo"
+      let pathPiece = mkPathPiece "foo"
       pathPieceQQ `shouldBe` pathPiece
     it "works as a pattern" $ do
-      mkPathPiece "foo" >>= \case
+      case mkPathPiece "foo" of
         [QQ.pathPiece|bar|] -> shouldNotMatch
         [QQ.pathPiece|foo|] -> return ()
         _ -> shouldHaveMatchedAlready
@@ -114,10 +114,10 @@ spec = do
   describe "queryKey" $ do
     it "works as an expression" $ do
       let queryKeyQQ = [QQ.queryKey|foo|]
-      queryKey <- mkQueryKey "foo"
+      let queryKey = mkQueryKey "foo"
       queryKeyQQ `shouldBe` queryKey
     it "works as a pattern" $ do
-      mkQueryKey "foo" >>= \case
+      case mkQueryKey "foo" of
         [QQ.queryKey|xyz|] -> shouldNotMatch
         [QQ.queryKey|foo|] -> return ()
         _ -> shouldHaveMatchedAlready
@@ -125,10 +125,10 @@ spec = do
   describe "queryValue" $ do
     it "works as an expression" $ do
       let queryValueQQ = [QQ.queryValue|bar|]
-      queryValue <- mkQueryValue "bar"
+      let queryValue = mkQueryValue "bar"
       queryValueQQ `shouldBe` queryValue
     it "works as a pattern" $ do
-      mkQueryValue "bar" >>= \case
+      case mkQueryValue "bar" of
         [QQ.queryValue|xyz|] -> shouldNotMatch
         [QQ.queryValue|bar|] -> return ()
         _ -> shouldHaveMatchedAlready
@@ -136,10 +136,10 @@ spec = do
   describe "fragment" $ do
     it "works as an expression" $ do
       let fragmentQQ = [QQ.fragment|frag|]
-      fragment <- mkFragment "frag"
+      let fragment = mkFragment "frag"
       fragmentQQ `shouldBe` fragment
     it "works as a pattern" $ do
-      mkFragment "frag" >>= \case
+      case mkFragment "frag" of
         [QQ.fragment|xyz|] -> shouldNotMatch
         [QQ.fragment|frag|] -> return ()
         _ -> shouldHaveMatchedAlready
