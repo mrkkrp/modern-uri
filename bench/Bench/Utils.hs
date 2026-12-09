@@ -47,6 +47,8 @@ shapes =
     ("IPv6 full", "http://[2001:db8:85a3:0:0:8a2e:370:7334]/"),
     ("IPv6 loopback", "http://[::1]/"),
     ("IPv6 prefix", "http://[2001:db8::]/"),
+    ("IPv6 unspecified", "http://[::]/"),
+    ("IPv6 with IPv4", "http://[::ffff:192.0.2.128]/"),
     ("IPvFuture", "http://[v7.fe80::a+en1]/"),
     ("empty host", "file:///etc/hosts"),
     ( "encoded host",

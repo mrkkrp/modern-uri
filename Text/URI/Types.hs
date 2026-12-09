@@ -510,15 +510,17 @@ arbHost =
       xs <- oneof [ipv6Address, ipvFuture]
       return ("[" ++ xs ++ "]")
     ipv6Address = do
-      groups <- fmap (`showHex` "") <$> vectorOf 8 (arbitrary :: Gen Word16)
+      ipv4Tail <- arbitrary
+      let n = if ipv4Tail then 6 else 8
+      groups <- fmap (`showHex` "") <$> vectorOf n (arbitrary :: Gen Word16)
+      end <- if ipv4Tail then pure <$> ipv4Address else return []
       oneof
-        [ return (intercalate ":" groups),
+        [ return (intercalate ":" (groups ++ end)),
           do
-            -- The parsers reject :: alone, so leave at least one group.
-            i <- choose (0, 7)
-            n <- choose (1, min 7 (8 - i))
-            let (before, rest) = splitAt i groups
-                after = drop n rest
+            i <- choose (0, n - 1)
+            k <- choose (1, n - i)
+            let before = take i groups
+                after = drop (i + k) groups ++ end
             return (intercalate ":" before ++ "::" ++ intercalate ":" after)
         ]
     ipv4Address =
