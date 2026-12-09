@@ -151,7 +151,7 @@ pHost =
       skipSome (unreservedChar <|> subDelimChar <|> char 58)
     regName =
       fmap (intercalate [46]) . flip sepBy1 (char 46) $
-        many (percentEncChar <|> unreservedChar)
+        many (percentEncChar <|> unreservedChar <|> subDelimChar)
 
 -- | Whether the bytes are a decimal octet of an IPv4 address.
 isDecOctet :: ByteString -> Bool

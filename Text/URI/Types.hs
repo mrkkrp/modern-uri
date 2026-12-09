@@ -545,7 +545,7 @@ arbHost =
       x <- g
       xs <-
         listOf $
-          frequency [(3, g), (1, return '-')]
+          frequency [(6, g), (2, return '-'), (1, elements "!$&'()*+,;=")]
       x' <- g
       return ([x] ++ xs ++ [x'])
     regName = intercalate "." <$> resize 5 (listOf1 domainLabel)
