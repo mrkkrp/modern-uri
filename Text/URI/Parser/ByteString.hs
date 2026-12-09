@@ -31,7 +31,6 @@ import qualified Data.List.NonEmpty as NE
 import Data.Maybe (isJust)
 import qualified Data.Set as E
 import qualified Data.Set as S
-import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Void
@@ -76,7 +75,7 @@ parserBs = do
 
 pScheme :: MonadParsec e ByteString m => m (RText 'Scheme)
 pScheme = do
-  r <- liftR "scheme" mkScheme $ do
+  r <- liftR "scheme" Nothing $ do
     x <- asciiAlphaChar
     xs <- many (asciiAlphaNumChar <|> char 43 <|> char 45 <|> char 46)
     return (x : xs)
@@ -88,7 +87,7 @@ pAuthority :: MonadParsec e ByteString m => m Authority
 pAuthority = do
   void (string "//")
   authUserInfo <- optional pUserInfo
-  authHost <- liftR "host" mkHost pHost
+  authHost <- liftR "host" Nothing pHost
   authPort <- join <$> optional (char 58 *> optional pPort)
   return Authority{..}
 {-# INLINE pAuthority #-}
@@ -181,7 +180,7 @@ pUserInfo = do
   uiUsername <-
     liftR
       "username"
-      mkUsername
+      Nothing
       ( label "username" $
           many (unreservedChar <|> percentEncChar <|> subDelimChar)
       )
@@ -189,7 +188,7 @@ pUserInfo = do
     void (char 58)
     liftR
       "password"
-      mkPassword
+      Nothing
       (many (unreservedChar <|> percentEncChar <|> subDelimChar <|> char 58))
   void (char 64)
   return UserInfo{..}
@@ -207,14 +206,17 @@ pPath hasScheme hasAuth = do
   absPath <- option False (True <$ char 47)
   -- A colon in the first segment of a relative-path reference would make
   -- it a scheme.
-  unless (hasScheme || hasAuth || absPath) . void . lookAhead $
+  let relative = not (hasScheme || hasAuth || absPath)
+  when relative . void . lookAhead $
     takeWhileP Nothing isSegmentNcChar *> notFollowedBy (char 58)
   -- After an authority, the path is either empty or begins with a slash.
   pieces <-
     if hasAuth && not absPath
       then return []
       else
-        sepBy pPathPiece (char 47)
+        (:)
+          <$> pPathPiece (if relative then Just 58 else Nothing)
+          <*> many (char 47 *> pPathPiece Nothing)
   -- The empty relative path has no segments, rather than an empty one.
   return
     ( absPath,
@@ -222,16 +224,24 @@ pPath hasScheme hasAuth = do
     )
 {-# INLINE pPath #-}
 
-pPathPiece :: MonadParsec e ByteString m => m (RText 'PathPiece)
-pPathPiece =
-  liftR "path piece" mkPathPiece (label "path piece" (many pchar))
+pPathPiece ::
+  MonadParsec e ByteString m =>
+  Maybe Word8 ->
+  m (RText 'PathPiece)
+pPathPiece encodedHere =
+  liftR
+    "path piece"
+    encodedHere
+    (label "path piece" (many pchar))
 
 pQuery :: MonadParsec e ByteString m => m [QueryParam]
 pQuery = do
   void (char 63)
   flip sepBy1 (char 38) . label "query parameter" $ do
-    k <- liftR "query key" mkQueryKey (many queryChar)
-    mv <- optional (char 61 *> liftR "query value" mkQueryValue value)
+    k <- liftR "query key" Nothing (many queryChar)
+    mv <-
+      optional
+        (char 61 *> liftR "query value" Nothing value)
     return (maybe (QueryFlag k) (QueryParam k) mv)
   where
     value = many (queryChar <|> char 61)
@@ -243,7 +253,7 @@ pFragment = do
   void (char 35)
   liftR
     "fragment"
-    mkFragment
+    Nothing
     ( many . label "fragment character" $
         pchar <|> char 47 <|> char 63
     )
@@ -252,21 +262,22 @@ pFragment = do
 ----------------------------------------------------------------------------
 -- Helpers
 
--- | Lift a smart constructor that consumes 'Text' into a parser.
+-- | Lift text that a parser consumes into @'RText' l@.
 liftR ::
-  MonadParsec e ByteString m =>
+  (MonadParsec e ByteString m, RLabel l) =>
   -- | What is being parsed
   String ->
-  -- | The smart constructor that produces the result
-  (Text -> Maybe r) ->
-  -- | How to parse @['Word8']@ that will be converted to 'Text' and fed to
-  -- the smart constructor
+  -- | A byte that the renders percent-encode in this place
+  Maybe Word8 ->
+  -- | How to parse @['Word8']@ that will be converted to 'Text'
   m [Word8] ->
-  m r
-liftR lbl f p = do
+  m (RText l)
+liftR lbl encodedHere p = do
   o <- getOffset
   (toks, s) <- match p
-  case TE.decodeUtf8' (B.pack s) of
+  o' <- getOffset
+  let bytes = B.pack s
+  case TE.decodeUtf8' bytes of
     Left _ -> do
       let unexp = NE.fromList (B.unpack toks)
           expecting = NE.fromList (lbl ++ " that can be decoded as UTF-8")
@@ -276,7 +287,11 @@ liftR lbl f p = do
             (Just (Tokens unexp))
             (S.singleton (Label expecting))
         )
-    Right text -> maybe empty return (f text)
+    Right text ->
+      -- Unless a byte is percent-encoded, each one is a token.
+      let spelling =
+            if o' - o == B.length bytes then Nothing else Just (toks)
+       in maybe empty return (parsedRText encodedHere spelling text)
 {-# INLINE liftR #-}
 
 asciiAlphaChar :: MonadParsec e ByteString m => m Word8

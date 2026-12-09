@@ -114,6 +114,10 @@ emptyURI =
 -- not UTF-8, since components are 'Data.Text.Text', with a host that
 -- percent-encodes an ASCII character 'mkHost' does not accept, and with a
 -- port that does not fit in 'Word'.
+--
+-- A parsed component keeps how the input spells its reserved characters,
+-- since RFC 3986 does not let a reserved character stand for its
+-- percent-encoding, so the renders write them back as they were.
 
 -- $rendering
 --
@@ -173,7 +177,7 @@ relativeTo r base =
     directory ps = take (length ps - 1) ps
     canonical t =
       case uriAuthority t of
-        Left True | null (uriPath t) -> t{uriPath = [RText ""]}
+        Left True | null (uriPath t) -> t{uriPath = [RText "" ""]}
         Left False | all (T.null . unRText) (uriPath t) -> t{uriPath = []}
         _ -> t
 
@@ -190,4 +194,4 @@ removeDotSegments = go []
       | unRText x == ".." = go (ended xs (drop 1 out)) xs
       | otherwise = go (x : out) xs
     -- A dot segment at the end leaves a trailing slash.
-    ended xs out = if null xs then RText "" : out else out
+    ended xs out = if null xs then RText "" "" : out else out

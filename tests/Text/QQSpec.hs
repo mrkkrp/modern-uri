@@ -152,6 +152,9 @@ spec = do
       uri <- mkURI "https://u:p@h/a/?k=v&f#x"
       $$(joinCode (liftTyped <$> runIO (mkURI "https://u:p@h/a/?k=v&f#x")))
         `shouldBe` uri
+    it "lifts a URI that keeps how it spells reserved characters" $ do
+      uri <- mkURI "https://h/a;b?k=v=w"
+      $(lift =<< runIO (mkURI "https://h/a;b?k=v=w")) `shouldBe` uri
     it "lifts an authority" $ do
       uri <- mkURI "https://u:p@h:1"
       $(lift . uriAuthority =<< runIO (mkURI "https://u:p@h:1"))

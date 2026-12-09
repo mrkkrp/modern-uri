@@ -33,6 +33,7 @@ module Text.URI.Types
     -- * Refined text
     RText (..),
     RTextLabel (..),
+    RLabel,
     mkScheme,
     mkHost,
     mkUsername,
@@ -41,6 +42,7 @@ module Text.URI.Types
     mkQueryKey,
     mkQueryValue,
     mkFragment,
+    parsedRText,
     unRText,
     RTextException (..),
 
@@ -71,6 +73,7 @@ import Numeric (showHex, showInt)
 import Test.QuickCheck
 import Text.Megaparsec
 
+import Text.URI.Escaping
 import Text.URI.Parser.Text.Utils (pHost)
 
 ----------------------------------------------------------------------------
@@ -123,7 +126,7 @@ instance Arbitrary URI where
           Right _ -> pieces
           Left absolute ->
             case dropWhile (T.null . unRText) pieces of
-              [] -> [RText "" | absolute]
+              [] -> [RText "" "" | absolute]
               ps -> ps
     uriQuery <- arbitrary
     uriFragment <- arbitrary
@@ -261,15 +264,25 @@ instance NFData ParseExceptionBs
 ----------------------------------------------------------------------------
 -- Refined text
 
--- | Refined text labelled at the type level.
-newtype RText (l :: RTextLabel) = RText Text
+-- | Refined text labelled at the type level, along with how it is spelled
+-- in a URI: percent-encoded where needed and normalized as RFC 3986 lets
+-- one, which in most cases is the text itself.
+--
+-- The smart constructors choose the spelling, while the parsers keep the
+-- one of their input, since RFC 3986 does not let a reserved character
+-- stand for its percent-encoding.
+data RText (l :: RTextLabel) = RText !Text !Text
   deriving (Eq, Ord, Data, Generic)
 
 -- | @since 0.3.5.0
 instance Hashable (RText l)
 
 instance Show (RText l) where
-  show (RText txt) = show txt
+  showsPrec d (RText txt spelling)
+    | txt == spelling = showsPrec d txt
+    | otherwise =
+        showParen (d > 10) $
+          showsPrec 11 txt . showString " spelled " . showsPrec 11 spelling
 
 instance NFData (RText l)
 
@@ -298,25 +311,67 @@ data RTextLabel
     Fragment
   deriving (Show, Eq, Ord, Data, Generic)
 
--- | This type class associates checking, normalization, and a term level
--- label with a label on the type level.
+-- | This type class associates checking, normalization, spelling, and a
+-- term level label with a label on the type level.
 --
 -- We would like to have a closed type class here, and so we achieve almost
 -- that by not exporting 'RLabel' and 'mkRText' (only specialized helpers
 -- like 'mkScheme').
 class RLabel (l :: RTextLabel) where
   rcheck :: Proxy l -> Text -> Bool
-  rnormalize :: Proxy l -> Text -> Text
+
+  -- | Whether the text is normalized to lower case.
+  rlowerCase :: Proxy l -> Bool
+  rlowerCase Proxy = False
+
+  -- | Whether the smart constructors write a byte as it is rather than
+  -- percent-encode it.
+  rliteral :: Proxy l -> Word8 -> Bool
+
+  -- | Whether a space is written as a plus sign.
+  rspaceAsPlus :: Proxy l -> Bool
+  rspaceAsPlus Proxy = False
+
   rlabel :: Proxy l -> RTextLabel
 
 -- | Construct a refined text value.
 mkRText :: forall m l. (MonadThrow m, RLabel l) => Text -> m (RText l)
 mkRText txt =
   if rcheck lproxy txt
-    then return . RText $ rnormalize lproxy txt
+    then return (RText txt' (percentEncode literal spaceAsPlus txt'))
     else throwM (RTextException (rlabel lproxy) txt)
   where
     lproxy = Proxy :: Proxy l
+    txt' = if rlowerCase lproxy then T.toLower txt else txt
+    literal = rliteral lproxy
+    spaceAsPlus = rspaceAsPlus lproxy
+
+-- | Construct a refined text value from text that a parser read, keeping
+-- its spelling.
+parsedRText ::
+  forall l.
+  RLabel l =>
+  -- | A byte that the renders percent-encode in this place
+  Maybe Word8 ->
+  -- | The spelling, if it has percent-encoded bytes
+  Maybe ByteString ->
+  -- | The text
+  Text ->
+  Maybe (RText l)
+parsedRText encodedHere mspelling txt =
+  if rcheck lproxy txt
+    then Just $! RText txt' spelling
+    else Nothing
+  where
+    lproxy = Proxy :: Proxy l
+    txt' = if rlowerCase lproxy then T.toLower txt else txt
+    spelling = case mspelling of
+      Nothing ->
+        if rspaceAsPlus lproxy && T.elem ' ' txt'
+          then T.map (\x -> if x == ' ' then '+' else x) txt'
+          else txt'
+      Just s -> normalizeSpelling (rlowerCase lproxy) encodedHere s
+{-# INLINE parsedRText #-}
 
 -- | Lift a 'Text' value into @'RText' 'Scheme'@.
 --
@@ -337,7 +392,8 @@ instance RLabel 'Scheme where
       isAscii x && isAlpha x
     skipMany . satisfy $ \x ->
       isAscii x && isAlphaNum x || x == '+' || x == '-' || x == '.'
-  rnormalize Proxy = T.toLower
+  rlowerCase Proxy = True
+  rliteral Proxy x = isUnreserved x || x == 43
   rlabel Proxy = Scheme
 
 instance Arbitrary (RText 'Scheme) where
@@ -363,7 +419,9 @@ mkHost = mkRText
 
 instance RLabel 'Host where
   rcheck Proxy = (ifMatches . void . pHost) False
-  rnormalize Proxy = T.toLower
+  rlowerCase Proxy = True
+  -- Only IP literals have colons and square brackets.
+  rliteral Proxy x = isUnreserved x || isDelim x || x `elem` [58, 91, 93]
   rlabel Proxy = Host
 
 instance Arbitrary (RText 'Host) where
@@ -379,7 +437,7 @@ mkUsername = mkRText
 
 instance RLabel 'Username where
   rcheck Proxy = const True
-  rnormalize Proxy = id
+  rliteral Proxy x = isUnreserved x || isDelim x
   rlabel Proxy = Username
 
 instance Arbitrary (RText 'Username) where
@@ -395,7 +453,7 @@ mkPassword = mkRText
 
 instance RLabel 'Password where
   rcheck Proxy = const True
-  rnormalize Proxy = id
+  rliteral Proxy x = isUnreserved x || isDelim x || x == 58
   rlabel Proxy = Password
 
 instance Arbitrary (RText 'Password) where
@@ -411,7 +469,7 @@ mkPathPiece = mkRText
 
 instance RLabel 'PathPiece where
   rcheck Proxy = const True
-  rnormalize Proxy = id
+  rliteral Proxy x = isUnreserved x || x == 58 || x == 64
   rlabel Proxy = PathPiece
 
 instance Arbitrary (RText 'PathPiece) where
@@ -427,7 +485,8 @@ mkQueryKey = mkRText
 
 instance RLabel 'QueryKey where
   rcheck Proxy = const True
-  rnormalize Proxy = id
+  rliteral Proxy x = isPChar isDelim' x || x == 47 || x == 63
+  rspaceAsPlus Proxy = True
   rlabel Proxy = QueryKey
 
 instance Arbitrary (RText 'QueryKey) where
@@ -443,7 +502,8 @@ mkQueryValue = mkRText
 
 instance RLabel 'QueryValue where
   rcheck Proxy = const True
-  rnormalize Proxy = id
+  rliteral Proxy x = isPChar isDelim' x || x == 47 || x == 63
+  rspaceAsPlus Proxy = True
   rlabel Proxy = QueryValue
 
 instance Arbitrary (RText 'QueryValue) where
@@ -459,7 +519,7 @@ mkFragment = mkRText
 
 instance RLabel 'Fragment where
   rcheck Proxy = const True
-  rnormalize Proxy = id
+  rliteral Proxy x = isPChar isDelim x || x == 47 || x == 63
   rlabel Proxy = Fragment
 
 instance Arbitrary (RText 'Fragment) where
@@ -467,7 +527,7 @@ instance Arbitrary (RText 'Fragment) where
 
 -- | Project a plain strict 'Text' value from a refined @'RText' l@ value.
 unRText :: RText l -> Text
-unRText (RText txt) = txt
+unRText (RText txt _) = txt
 
 -- | The exception is thrown when a refined @'RText' l@ value cannot be
 -- constructed because the given 'Text' value is not correct.

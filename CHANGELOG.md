@@ -1,5 +1,26 @@
 ## Unreleased
 
+* `RText` now holds how a component is spelled in a URI along with its
+  text, which in most cases is the text itself. The smart constructors
+  percent-encode the text where needed, while the parsers keep the
+  spelling of their input, normalized as RFC 3986 allows, so that a
+  reserved character and its percent-encoding, as in `http://a/b;c` and
+  `http://a/b%3Bc`, which RFC 3986 does not let stand for each other, no
+  longer make equal `URI`s, and the renders write them back as they were,
+  while `http://a/%7e` and `http://a/~` still make equal `URI`s. `Show`
+  displays the spelling of a component where it differs from the text.
+  [PR 117](https://github.com/mrkkrp/modern-uri/pull/117).
+
+* `mkPathPiece` now leaves `@` as it is, which RFC 3986 allows in a path
+  segment, so the renders write it as it is in the path of any URI rather
+  than only of a `mailto` one. [PR
+  117](https://github.com/mrkkrp/modern-uri/pull/117).
+
+* The renders no longer percent-encode a colon in the first segment of an
+  absolute-path reference, as in `/a:b`, which RFC 3986 only needs in a
+  relative-path reference. [PR
+  117](https://github.com/mrkkrp/modern-uri/pull/117).
+
 * The renders now write percent-encoded octets with upper case hexadecimal
   digits, as RFC 3986 recommends. [PR
   117](https://github.com/mrkkrp/modern-uri/pull/117).
