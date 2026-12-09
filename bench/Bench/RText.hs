@@ -43,7 +43,7 @@ benchmarks =
       constructing
         "mkHost unicode"
         URI.mkHost
-        ["пример.рф", "bücher.example", "例え.テスト"],
+        ["пример.рф", "bücher.example", "例え.テスト", "i❤.ws"],
       constructing
         "mkHost failure"
         URI.mkHost

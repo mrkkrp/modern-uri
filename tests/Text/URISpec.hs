@@ -209,9 +209,12 @@ spec = do
       URI.mkHost "." `shouldRText` "."
       URI.mkHost "my-host." `shouldRText` "my-host."
       URI.mkHost "auth_service" `shouldRText` "auth_service"
-    it "accepts combining marks in domain names" $ do
+    it "accepts any character that is not ASCII in domain names" $ do
       URI.mkHost "cafe\769.fr" `shouldRText` "cafe\769.fr"
       URI.mkHost "\304stanbul" `shouldRText` "i\775stanbul"
+      URI.mkHost "i\10084.ws" `shouldRText` "i\10084.ws"
+      URI.mkHost "col\183legi.cat" `shouldRText` "col\183legi.cat"
+      URI.mkHost "\8364.com" `shouldRText` "\8364.com"
     it "accepts the hosts that it makes" $
       property $ \(host :: URI.RText 'Host) ->
         URI.mkHost (URI.unRText host) `shouldReturn` host
@@ -789,6 +792,13 @@ parsing mk = do
       expected <- sequence query
       uriQuery uri `shouldBe` expected
       parsed (mk (URI.render uri)) `shouldReturn` uri
+  it "accepts any character that is not ASCII in domain names" $
+    forM_ ["http://i%E2%9D%A4.ws/", "http://col%C2%B7legi.cat/"] $ \s -> do
+      uri <- parsed (mk s)
+      URI.render uri `shouldBe` T.toLower s
+  it "rejects percent-encoded ASCII characters that hosts cannot hold" $
+    forM_ ["http://exa%20mple.com/", "http://a%25b/", "http://a%2Fb/"] $
+      \s -> mk s `shouldSatisfy` isLeft
   it "accepts sub-delimiters in domain names" $ do
     uri <- parsed (mk "http://a,b;c=d!/")
     host <- URI.mkHost "a,b;c=d!"
@@ -962,7 +972,11 @@ representable :: Text -> Bool
 representable s =
   not (T.isInfixOf "99999999999999999999" s || hasEncoding known)
   where
-    known = foldr (\x -> T.replace x "") (T.toLower s) ["%41", "%c3%a9"]
+    known =
+      foldr
+        (\x -> T.replace x "")
+        (T.toLower s)
+        ["%41", "%c3%a9", "%e2%9d%a4"]
     hasEncoding =
       any ((== 2) . T.length . T.takeWhile isHexDigit . T.take 2)
         . drop 1
@@ -1011,6 +1025,7 @@ uriLike = do
         "%41",
         "%c3%a9",
         "%C3%A9",
+        "%E2%9D%A4",
         "%c3",
         "%",
         "%g0",

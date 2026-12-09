@@ -119,11 +119,15 @@ unreservedChar = label "unreserved character" . satisfy $ \x ->
   isAsciiAlphaNum x || x == '-' || x == '.' || x == '_' || x == '~'
 {-# INLINE unreservedChar #-}
 
--- | Parse an unreserved character allowing Unicode letters, digits, and
--- combining marks.
+-- | Parse an unreserved character or any character that is not ASCII.
 unreservedCharUnicode :: MonadParsec e Text m => m Char
 unreservedCharUnicode = label "unreserved character" . satisfy $ \x ->
-  isAlphaNum x || isMark x || x == '-' || x == '.' || x == '_' || x == '~'
+  not (isAscii x)
+    || isAsciiAlphaNum x
+    || x == '-'
+    || x == '.'
+    || x == '_'
+    || x == '~'
 {-# INLINE unreservedCharUnicode #-}
 
 -- | Parse a percent-encoded character.
