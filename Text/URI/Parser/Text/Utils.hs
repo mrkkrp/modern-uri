@@ -73,8 +73,8 @@ pHost pe =
     octet = takeWhile1P Nothing isDigit >>= guard . isDecOctet
     colon = try (char ':' <* notFollowedBy (char ':'))
     ipvFuture = do
-      void (char 'v')
-      void hexDigitChar
+      void (char' 'v')
+      skipSome hexDigitChar
       void (char '.')
       skipSome (unreservedChar <|> subDelimChar <|> char ':')
     regName = fmap (intercalate ".") . flip sepBy1 (char '.') $ do
