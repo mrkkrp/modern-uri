@@ -17,18 +17,18 @@ compiler ghc 9.14.2
 processor AMD Ryzen AI 9 HX 370 w/ Radeon 890M
 
 # group         allocated  instructions  benchmark
-arbitrary         2862488       6424958  Authority
-arbitrary         1533824       3808154  QueryParam
-arbitrary         1063032       2598869  RText Fragment
-arbitrary         1482536       3103859  RText Host
-arbitrary         1068320       2606125  RText Password
-arbitrary         1088336       2618815  RText PathPiece
-arbitrary         1064824       2643843  RText QueryKey
-arbitrary         1064824       2643937  RText QueryValue
-arbitrary          597880       1842882  RText Scheme
-arbitrary         1070112       2609250  RText Username
-arbitrary        41934288     102967076  URI
-arbitrary         1700328       4166397  UserInfo
+arbitrary         2847400       6410000  Authority
+arbitrary         1524560       3801602  QueryParam
+arbitrary         1057432       2594241  RText Fragment
+arbitrary         1475336       3095137  RText Host
+arbitrary         1062720       2601515  RText Password
+arbitrary         1082728       2614845  RText PathPiece
+arbitrary         1059232       2639292  RText QueryKey
+arbitrary         1059224       2639285  RText QueryValue
+arbitrary          588280       1835214  RText Scheme
+arbitrary         1064512       2603571  RText Username
+arbitrary        41687648     102775087  URI
+arbitrary         1688672       4157342  UserInfo
 instance            56352        636379  Eq
 instance          3147432       4010467  Exception ParseException
 instance          3174032       3988892  Exception ParseExceptionBs
@@ -135,16 +135,16 @@ parserBs          1315208       1342612  relative path
 parserBs          1160808       1150823  scheme
 parserBs          2256024       2403334  trailing slash
 parserBs          2565616       2857280  username
-qq                2528800       6149709  fragment
-qq                3798472       8379400  host
-qq                2388800       5826018  password
-qq                2524384       6130763  pathPiece
-qq                2494400       6057738  queryKey
-qq                2498000       6134405  queryValue
-qq                2598816       6220053  scheme
-qq                7982536      17699260  uri
+qq                2512000       6057851  fragment
+qq                3757344       8132049  host
+qq                2377600       5772551  password
+qq                2501992       6021562  pathPiece
+qq                2479200       5979626  queryKey
+qq                2464400       5988322  queryValue
+qq                2586304       6145847  scheme
+qq                7982536      17701869  uri
 qq                8347600      18690080  uri pattern
-qq                2534400       6152546  username
+qq                2517600       6060507  username
 render             222432        434639  IPv4
 render             222432        434639  IPv4 out of range
 render             242432        476132  IPv6
@@ -244,22 +244,22 @@ renderStr         4636512       5391074  renderStr'
 renderStr          483232        547810  scheme
 renderStr          628032        736040  trailing slash
 renderStr          806432        912593  username
-resolution         189152        407830  appendPath
+resolution         189152        413590  appendPath
 resolution          70432        255549  makeAbsolute
 resolution        1264832       2644367  relativeTo abnormal
 resolution        1417632       2783954  relativeTo normal
 resolution        1048432       2168900  relativeTo other bases
 resolution         202432        383701  relativeTo relative base
-rtext              482368       1621506  mkFragment
-rtext             5290032       6720951  mkHost
-rtext             5614296       8148559  mkHost IPv6
-rtext             7304032       9963853  mkHost IPvFuture
-rtext             3848032       3529183  mkHost failure
-rtext             6605976      10069481  mkHost unicode
-rtext              711496       2320606  mkPassword
-rtext              407840       1247450  mkPathPiece
-rtext              956568       2376487  mkQueryKey
-rtext              666200       2342132  mkQueryValue
-rtext             1363800       2679011  mkScheme
-rtext              943824        667915  mkScheme failure
-rtext              631616       1624200  mkUsername
+rtext              327784        830644  mkFragment
+rtext             5290032       6786026  mkHost
+rtext             5614296       8213566  mkHost IPv6
+rtext             7304032      10028865  mkHost IPvFuture
+rtext             3872032       3575042  mkHost failure
+rtext             6605976      10134866  mkHost unicode
+rtext              429048       1146592  mkPassword
+rtext              253192        603557  mkPathPiece
+rtext              801984       1655670  mkQueryKey
+rtext              394368       1150530  mkQueryValue
+rtext             1363800       2744037  mkScheme
+rtext              967824        709309  mkScheme failure
+rtext              503608       1040842  mkUsername

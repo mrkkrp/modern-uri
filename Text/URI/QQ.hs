@@ -53,27 +53,27 @@ host = liftToQQ mkHost
 
 -- | Construct a @'RText' 'Username'@ value at compile time.
 username :: QuasiQuoter
-username = liftToQQ mkUsername
+username = liftToQQ (pure . mkUsername)
 
 -- | Construct a @'RText' 'Password'@ value at compile time.
 password :: QuasiQuoter
-password = liftToQQ mkPassword
+password = liftToQQ (pure . mkPassword)
 
 -- | Construct a @'RText' 'PathPiece'@ value at compile time.
 pathPiece :: QuasiQuoter
-pathPiece = liftToQQ mkPathPiece
+pathPiece = liftToQQ (pure . mkPathPiece)
 
 -- | Construct a @'RText' 'QueryKey'@ value at compile time.
 queryKey :: QuasiQuoter
-queryKey = liftToQQ mkQueryKey
+queryKey = liftToQQ (pure . mkQueryKey)
 
 -- | Construct a @'RText' 'QueryValue'@ value at compile time.
 queryValue :: QuasiQuoter
-queryValue = liftToQQ mkQueryValue
+queryValue = liftToQQ (pure . mkQueryValue)
 
 -- | Construct a @'RText' 'Fragment'@ value at compile time.
 fragment :: QuasiQuoter
-fragment = liftToQQ mkFragment
+fragment = liftToQQ (pure . mkFragment)
 
 ----------------------------------------------------------------------------
 -- Helpers

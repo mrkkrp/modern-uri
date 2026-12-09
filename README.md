@@ -172,7 +172,7 @@ Just "example.com"
 True
 λ> uri ^. uriPath
 ["some","path"]
-λ> k <- URI.mkQueryKey "foo"
+λ> let k = URI.mkQueryKey "foo"
 λ> uri ^.. uriQuery . queryParam k
 ["bar","foo"]
 -- etc.

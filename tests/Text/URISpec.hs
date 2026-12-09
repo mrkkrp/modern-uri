@@ -53,7 +53,7 @@ spec = do
     it "accepts a URI with an underscore in host name" $ do
       scheme <- URI.mkScheme "http"
       host <- URI.mkHost "auth_service"
-      path <- mapM URI.mkPathPiece ["api", "v1", "users", "validate"]
+      let path = URI.mkPathPiece <$> ["api", "v1", "users", "validate"]
       URI.mkURI "http://auth_service:3000/api/v1/users/validate"
         `shouldReturn` URI
           { uriScheme = Just scheme,
@@ -241,34 +241,28 @@ spec = do
         URI.mkHost h `shouldThrow` (== RTextException Host h)
   describe "mkUsername" $
     it "lifts any text into username" $
-      property $ \txt -> do
-        username <- URI.mkUsername txt
-        URI.unRText username `shouldBe` txt
+      property $ \txt ->
+        URI.unRText (URI.mkUsername txt) `shouldBe` txt
   describe "mkPassword" $
     it "lifts any text into password" $
-      property $ \txt -> do
-        pass <- URI.mkPassword txt
-        URI.unRText pass `shouldBe` txt
+      property $ \txt ->
+        URI.unRText (URI.mkPassword txt) `shouldBe` txt
   describe "mkPathPiece" $
     it "lifts any text into path piece" $
-      property $ \txt -> do
-        pp <- URI.mkPathPiece txt
-        URI.unRText pp `shouldBe` txt
+      property $ \txt ->
+        URI.unRText (URI.mkPathPiece txt) `shouldBe` txt
   describe "mkQueryKey" $
     it "lifts any text into query key" $
-      property $ \txt -> do
-        k <- URI.mkQueryKey txt
-        URI.unRText k `shouldBe` txt
+      property $ \txt ->
+        URI.unRText (URI.mkQueryKey txt) `shouldBe` txt
   describe "mkQueryValue" $
     it "lifts any text into query value" $
-      property $ \txt -> do
-        v <- URI.mkQueryValue txt
-        URI.unRText v `shouldBe` txt
+      property $ \txt ->
+        URI.unRText (URI.mkQueryValue txt) `shouldBe` txt
   describe "mkFragment" $
     it "lifts any text into fragment" $
-      property $ \txt -> do
-        fragment <- URI.mkFragment txt
-        URI.unRText fragment `shouldBe` txt
+      property $ \txt ->
+        URI.unRText (URI.mkFragment txt) `shouldBe` txt
   describe "parse and render" $
     it "parser and render are consistent" $
       property $ \uri ->
@@ -333,7 +327,7 @@ spec = do
               ]
           )
     it "parses URIs with sub-domains that look like IPv4" $ do
-      root <- URI.mkPathPiece ""
+      let root = URI.mkPathPiece ""
       scheme <- URI.mkScheme "https"
       host <- URI.mkHost "104.155.144.4.sslip.io"
       let s = "https://104.155.144.4.sslip.io:443/"
@@ -353,8 +347,8 @@ spec = do
           }
     it "parses URIs with empty authority" $ do
       scheme <- URI.mkScheme "file"
-      ppetc <- URI.mkPathPiece "etc"
-      pphosts <- URI.mkPathPiece "hosts"
+      let ppetc = URI.mkPathPiece "etc"
+      let pphosts = URI.mkPathPiece "hosts"
       host <- URI.mkHost ""
       let s = "file:///etc/hosts"
       parse urip "" s
@@ -373,7 +367,7 @@ spec = do
           }
     it "keeps an empty query parameter before the first one" $ do
       uri <- mkTestURI
-      empty' <- URI.QueryFlag <$> URI.mkQueryKey ""
+      let empty' = URI.QueryFlag (URI.mkQueryKey "")
       let s =
             "https://mark%3a%40:secret:%40@github.com:443/mrkkrp/modern-uri%2B:@?&foo:@=bar+:@#fragment:@"
       parse urip "" s `shouldParse` uri{uriQuery = empty' : uriQuery uri}
@@ -537,8 +531,8 @@ spec = do
         `shouldReturn` "//host/fir:st/se:cond"
     context "when URI is a relative-path reference" $
       it "escapes colon but only in the first path segment" $ do
-        firstSeg <- URI.mkPathPiece "fir:st"
-        secondSeg <- URI.mkPathPiece "se:cond"
+        let firstSeg = URI.mkPathPiece "fir:st"
+        let secondSeg = URI.mkPathPiece "se:cond"
         let uri =
               URI.emptyURI
                 { uriPath = [firstSeg, secondSeg]
@@ -559,7 +553,7 @@ spec = do
       it "is rendered so that it keeps no authority and its absoluteness" $
         forM_ [(True, "/.//evil.com"), (False, ".//evil.com")] $
           \(absolute, rendered) -> do
-            pieces <- traverse URI.mkPathPiece ["", "evil.com"]
+            let pieces = URI.mkPathPiece <$> ["", "evil.com"]
             let uri =
                   URI.emptyURI
                     { uriAuthority = Left absolute,
@@ -582,7 +576,7 @@ spec = do
       it "does not escape it whatever the scheme" $
         forM_ ["mailto", "cid", "http"] $ \s -> do
           scheme <- URI.mkScheme s
-          piece <- URI.mkPathPiece "john.smith@example.org"
+          let piece = URI.mkPathPiece "john.smith@example.org"
           let uri = URI.emptyURI{uriScheme = Just scheme, uriPath = [piece]}
           URI.render uri `shouldBe` s <> ":john.smith@example.org"
   describe "renderBs"
@@ -723,11 +717,11 @@ spec = do
         ]
       $ \(s, segments, e) -> do
         uri <- URI.mkURI s
-        pieces <- traverse URI.mkPathPiece segments
+        let pieces = URI.mkPathPiece <$> segments
         URI.render (URI.appendPath pieces uri) `shouldBe` e
     it "appends in steps as at once" $
       property $ \xs ys uri -> do
-        piece <- URI.mkPathPiece "a"
+        let piece = URI.mkPathPiece "a"
         URI.appendPath ys (URI.appendPath (xs <> [piece]) uri)
           `shouldBe` URI.appendPath (xs <> [piece] <> ys) uri
   describe "ParseException" $
@@ -947,7 +941,7 @@ parsing mk = do
         uri <- parsed (mk ("http://" <> h <> "/"))
         uriAuthority uri
           `shouldBe` Right (URI.Authority Nothing host Nothing)
-        root <- URI.mkPathPiece ""
+        let root = URI.mkPathPiece ""
         uriPath uri `shouldBe` [root]
   it "parses IPv6 literals"
     $ forM_
@@ -990,7 +984,7 @@ parsing mk = do
     mk "http://[vv.something]/" `shouldSatisfy` isLeft
   it "decodes percent-encoding in upper and lower case" $ do
     uri <- parsed (mk "http://a/%C3%A9%c3%a9")
-    piece <- URI.mkPathPiece "éé"
+    let piece = URI.mkPathPiece "éé"
     uriPath uri `shouldBe` [piece]
   it "rejects percent-encoded sequences that are not UTF-8"
     $ forM_
@@ -1006,13 +1000,13 @@ parsing mk = do
   it "tells the empty path from the path / after an authority" $ do
     withoutSlash <- parsed (mk "https://example.com")
     withSlash <- parsed (mk "https://example.com/")
-    root <- URI.mkPathPiece ""
+    let root = URI.mkPathPiece ""
     uriPath withoutSlash `shouldBe` []
     uriPath withSlash `shouldBe` [root]
   it "tells the empty path from the path / without an authority" $ do
     nothing <- parsed (mk "")
     slash <- parsed (mk "/")
-    root <- URI.mkPathPiece ""
+    let root = URI.mkPathPiece ""
     (uriAuthority nothing, uriPath nothing) `shouldBe` (Left False, [])
     (uriAuthority slash, uriPath slash) `shouldBe` (Left True, [root])
   it "keeps empty path segments"
@@ -1024,7 +1018,7 @@ parsing mk = do
       ]
     $ \(s, segments) -> do
       uri <- parsed (mk s)
-      expected <- traverse URI.mkPathPiece segments
+      let expected = URI.mkPathPiece <$> segments
       uriPath uri `shouldBe` expected
       URI.render uri `shouldBe` s
   it "keeps data URIs as they are"
@@ -1069,8 +1063,8 @@ parsing mk = do
       ]
     $ \(s, password) -> do
       uri <- parsed (mk s)
-      username <- URI.mkUsername ""
-      expected <- traverse URI.mkPassword password
+      let username = URI.mkUsername ""
+      let expected = URI.mkPassword <$> password
       fmap URI.authUserInfo (uriAuthority uri)
         `shouldBe` Right (Just (URI.UserInfo username expected))
       URI.render uri `shouldBe` s
@@ -1086,8 +1080,7 @@ parsing mk = do
       ]
     $ \(s, query) -> do
       uri <- parsed (mk ("http://example.com/" <> s))
-      expected <- sequence query
-      uriQuery uri `shouldBe` expected
+      uriQuery uri `shouldBe` query
       URI.render uri `shouldBe` "http://example.com/" <> s
   it "keeps how reserved characters are spelled"
     $ forM_
@@ -1176,8 +1169,8 @@ parsing mk = do
           decoded <$> T.splitOn "/" (cPath c)
       | otherwise = decoded <$> drop 1 (T.splitOn "/" (cPath c))
     parsed = either throwIO return
-    flag k = URI.QueryFlag <$> URI.mkQueryKey k
-    param k v = URI.QueryParam <$> URI.mkQueryKey k <*> URI.mkQueryValue v
+    flag k = URI.QueryFlag (URI.mkQueryKey k)
+    param k v = URI.QueryParam (URI.mkQueryKey k) (URI.mkQueryValue v)
 
 -- | Text that looks like an IPv6 address, valid or not.
 ipv6Like :: Gen String
@@ -1475,13 +1468,13 @@ referenceWith prefixes = flip suchThat valid $ do
 mkTestURI :: IO URI
 mkTestURI = do
   scheme <- URI.mkScheme "https"
-  username <- URI.mkUsername "mark:@"
-  password <- URI.mkPassword "secret:@"
+  let username = URI.mkUsername "mark:@"
+  let password = URI.mkPassword "secret:@"
   host <- URI.mkHost "github.com"
-  path <- mapM URI.mkPathPiece ["mrkkrp", "modern-uri+:@"]
-  k <- URI.mkQueryKey "foo:@"
-  v <- URI.mkQueryValue "bar :@"
-  fragment <- URI.mkFragment "fragment:@"
+  let path = URI.mkPathPiece <$> ["mrkkrp", "modern-uri+:@"]
+  let k = URI.mkQueryKey "foo:@"
+  let v = URI.mkQueryValue "bar :@"
+  let fragment = URI.mkFragment "fragment:@"
   return
     URI
       { uriScheme = Just scheme,

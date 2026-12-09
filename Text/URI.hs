@@ -104,10 +104,11 @@ emptyURI =
 -- Note that the refined text 'RText' type is labelled at the type level
 -- with 'RTextLabel's, which see.
 --
--- When an invalid 'Data.Text.Text' value is passed to a smart constructor,
--- it rejects it by throwing the 'RTextException'. Remember that the 'Maybe'
--- datatype is also an instance of 'Control.Monad.Catch.MonadThrow', and so
--- one could as well use the smart constructors in the 'Maybe' monad.
+-- 'mkScheme' and 'mkHost' reject an invalid 'Data.Text.Text' value by
+-- throwing the 'RTextException'. Remember that the 'Maybe' datatype is
+-- also an instance of 'Control.Monad.Catch.MonadThrow', and so one could
+-- as well use them in the 'Maybe' monad. The other smart constructors
+-- accept any 'Data.Text.Text' value.
 
 -- $parsing
 --
@@ -228,8 +229,7 @@ relativeTo r base =
 -- the appended segments, and the query and the fragment stay as they are.
 --
 -- > base <- mkURI "https://example.org/pub?q=1"
--- > pieces <- traverse mkPathPiece ["some", "subdir"]
--- > render (appendPath pieces base)
+-- > render (appendPath (mkPathPiece <$> ["some", "subdir"]) base)
 -- > -- "https://example.org/pub/some/subdir?q=1"
 --
 -- @since 1.0.0.0

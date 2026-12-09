@@ -1,5 +1,14 @@
 ## Unreleased
 
+* `mkUsername`, `mkPassword`, `mkPathPiece`, `mkQueryKey`, `mkQueryValue`,
+  and `mkFragment` now return `RText l` rather than `m (RText l)` in a
+  `MonadThrow` monad, since they accept any text, while `mkScheme` and
+  `mkHost` still reject what is not a scheme or a host. Where code bound
+  their results, `x <- mkPathPiece t` is now `let x = mkPathPiece t`,
+  `traverse mkPathPiece` is now `fmap mkPathPiece`, and unwrapping such as
+  `fromJust` or `fromMaybe (error …)` can go. [PR
+  119](https://github.com/mrkkrp/modern-uri/pull/119).
+
 * The new `appendPath` appends path segments to the path of a `URI`,
   taking all of it for a directory, unlike `relativeTo`, so that `some`
   and `subdir` appended to `https://example.org/pub` give
