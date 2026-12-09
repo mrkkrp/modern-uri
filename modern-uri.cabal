@@ -60,6 +60,7 @@ library
     Text.URI.QQ
 
   other-modules:
+    Text.URI.Escaping
     Text.URI.Parser.ByteString
     Text.URI.Parser.Text
     Text.URI.Parser.Text.Utils
