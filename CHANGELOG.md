@@ -1,5 +1,9 @@
 ## Unreleased
 
+* The renders now write percent-encoded octets with upper case hexadecimal
+  digits, as RFC 3986 recommends. [PR
+  117](https://github.com/mrkkrp/modern-uri/pull/117).
+
 * `mkHost` and the parsers now accept any character that is not ASCII in
   a registered name, as RFC 3986 intends percent-encoded UTF-8 for, such
   as the symbol in `i❤.ws` and the middle dot in `col·legi.cat`, and the

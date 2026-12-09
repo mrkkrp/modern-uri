@@ -33,7 +33,7 @@ import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
-import Data.Char (chr, intToDigit)
+import Data.Char (chr, intToDigit, toUpper)
 import Data.Kind (Type)
 import Data.List (intersperse)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -293,9 +293,10 @@ percentEncode mscheme alsoEscape rtxt =
                   let c :| cs = encodeByte w
                    in (c, (bs'', cs))
     f (bs', x : xs) = Just (x, (bs', xs))
-    encodeByte x = '%' :| [intToDigit h, intToDigit l]
+    encodeByte x = '%' :| [hexDigit h, hexDigit l]
       where
         (h, l) = fromIntegral x `quotRem` 16
+        hexDigit = toUpper . intToDigit
     nne w =
       let normalCase = needsNoEscaping (Proxy :: Proxy l) mscheme w
        in case alsoEscape of
