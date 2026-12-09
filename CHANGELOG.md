@@ -1,5 +1,11 @@
 ## Unreleased
 
+* `mkHost` now accepts combining marks in Unicode registered names, so it
+  also accepts the hosts that it lowers to a letter and a mark, such as
+  `i̇stanbul`, which it makes from `İstanbul`, and the parsers accept them
+  in a URI that renders such a host. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * The parsers now reject a relative-path reference whose first segment has
   a colon, such as `.:a` or `1a:b`, which RFC 3986 does not allow, since
   the segment could be taken for a scheme. [PR
