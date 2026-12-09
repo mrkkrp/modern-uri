@@ -95,12 +95,14 @@ test-suite tests
 
   default-language: GHC2021
   build-depends:
+    hashable >=1.3 && <2,
     hspec >=2 && <3,
     hspec-megaparsec >=2 && <3,
     modern-uri,
     profunctors >=5.2.1 && <6,
     QuickCheck >=2.4 && <3,
     tagged >=0.8 && <0.10,
+    template-haskell >=2.10 && <2.25,
 
 benchmark bench
   import: shared
