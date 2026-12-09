@@ -101,11 +101,6 @@ spec = do
         _ -> shouldHaveMatchedAlready
 
   describe "pathPiece" $ do
-    it "rejects invalid input" $
-      $( recover
-           [|pure () :: Expectation|]
-           (quoteExp QQ.pathPiece "" >> [|shouldNotCompile|])
-       )
     it "works as an expression" $ do
       let pathPieceQQ = [QQ.pathPiece|foo|]
       pathPiece <- mkPathPiece "foo"

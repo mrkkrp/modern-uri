@@ -69,6 +69,7 @@ module Text.URI
 where
 
 import Data.Maybe (isJust)
+import qualified Data.Text as T
 
 import Text.URI.Parser.ByteString
 import Text.URI.Parser.Text
@@ -84,7 +85,6 @@ emptyURI =
     { uriScheme = Nothing,
       uriAuthority = Left False,
       uriPath = [],
-      uriTrailingSlash = False,
       uriQuery = [],
       uriFragment = Nothing
     }
@@ -113,8 +113,7 @@ emptyURI =
 -- represent, which leaves out those with percent-encoded bytes that are
 -- not UTF-8, since components are 'Data.Text.Text', with a host that
 -- percent-encodes an ASCII character 'mkHost' does not accept, and with a
--- port that does not fit in 'Word'. They drop empty path segments, so
--- @a\/\/b@ is read as @a\/b@.
+-- port that does not fit in 'Word'.
 
 -- $rendering
 --
@@ -144,18 +143,15 @@ relativeTo r base =
     Just bscheme ->
       Just . canonical $
         if isJust (uriScheme r)
-          then withPath (uriPath r, uriTrailingSlash r) r
+          then withPath (uriPath r) r
           else
             withPath
               ( if isPathAbsolute r
-                  then (uriPath r, uriTrailingSlash r)
+                  then uriPath r
                   else
                     if null (uriPath r)
-                      then (uriPath base, uriTrailingSlash base)
-                      else
-                        ( directory (uriPath base) <> uriPath r,
-                          uriTrailingSlash r
-                        )
+                      then uriPath base
+                      else directory (uriPath base) <> uriPath r
               )
               r
                 { uriScheme = Just bscheme,
@@ -173,28 +169,25 @@ relativeTo r base =
                       else uriQuery r
                 }
   where
-    withPath path t =
-      let (ps, ts) = removeDotSegments path
-       in t{uriPath = ps, uriTrailingSlash = ts}
-    directory ps
-      | uriTrailingSlash base = ps
-      | otherwise = take (length ps - 1) ps
+    withPath ps t = t{uriPath = removeDotSegments ps}
+    directory ps = take (length ps - 1) ps
     canonical t =
-      case (uriAuthority t, uriPath t) of
-        (Left absolute, []) -> t{uriTrailingSlash = absolute}
+      case uriAuthority t of
+        Left True | null (uriPath t) -> t{uriPath = [RText ""]}
+        Left False | all (T.null . unRText) (uriPath t) -> t{uriPath = []}
         _ -> t
 
 ----------------------------------------------------------------------------
 -- Helpers
 
 -- | Remove dot segments from a path.
-removeDotSegments ::
-  ([RText 'PathPiece], Bool) ->
-  ([RText 'PathPiece], Bool)
-removeDotSegments (path, trailingSlash) = go [] path trailingSlash
+removeDotSegments :: [RText 'PathPiece] -> [RText 'PathPiece]
+removeDotSegments = go []
   where
-    go out [] ts = (reverse out, ts)
-    go out (x : xs) ts
-      | unRText x == "." = go out xs (null xs || ts)
-      | unRText x == ".." = go (drop 1 out) xs (null xs || ts)
-      | otherwise = go (x : out) xs ts
+    go out [] = reverse out
+    go out (x : xs)
+      | unRText x == "." = go (ended xs out) xs
+      | unRText x == ".." = go (ended xs (drop 1 out)) xs
+      | otherwise = go (x : out) xs
+    -- A dot segment at the end leaves a trailing slash.
+    ended xs out = if null xs then RText "" : out else out

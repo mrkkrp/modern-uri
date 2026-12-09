@@ -17,7 +17,6 @@ module Text.URI.Lens
     uriAuthority,
     uriPath,
     isPathAbsolute,
-    uriTrailingSlash,
     uriQuery,
     uriFragment,
     authUserInfo,
@@ -69,16 +68,6 @@ uriPath f s = (\x -> s{URI.uriPath = x}) <$> f (URI.uriPath s)
 -- @since 0.1.0.0
 isPathAbsolute :: Getter URI Bool
 isPathAbsolute = to URI.isPathAbsolute
-
--- | 'URI' trailing slash lens.
---
--- __Note__: before version /0.4.0.0/ this was a 0-1 traversal that
--- focused on nothing when the path was empty.
---
--- @since 0.2.0.0
-uriTrailingSlash :: Lens' URI Bool
-uriTrailingSlash f s =
-  (\x -> s{URI.uriTrailingSlash = x}) <$> f (URI.uriTrailingSlash s)
 
 -- | 'URI' query params lens.
 uriQuery :: Lens' URI [URI.QueryParam]

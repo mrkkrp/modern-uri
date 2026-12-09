@@ -46,8 +46,7 @@ benchmarks =
     rtextExceptions =
       thrown . concat . replicate 100 $
         [ void (URI.mkScheme "1password"),
-          void (URI.mkHost "exa mple.com"),
-          void (URI.mkPathPiece "")
+          void (URI.mkHost "exa mple.com")
         ]
 
 -- | The exceptions of the given type that the computations throw.
