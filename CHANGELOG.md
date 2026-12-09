@@ -1,5 +1,9 @@
 ## Unreleased
 
+* The ByteString parser no longer lists `'-'` among what it expects in a
+  host, which it already covers as an unreserved character. [PR
+  115](https://github.com/mrkkrp/modern-uri/pull/115).
+
 * The parsers now report a percent-encoded sequence in a username or a
   password that is not UTF-8 as such, instead of an error in the host or
   the port. [PR 114](https://github.com/mrkkrp/modern-uri/pull/114).

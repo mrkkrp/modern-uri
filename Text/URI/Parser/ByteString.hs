@@ -149,18 +149,9 @@ pHost =
       void hexDigitChar
       void (char 46)
       skipSome (unreservedChar <|> subDelimChar <|> char 58)
-    regName = fmap (intercalate [46]) . flip sepBy1 (char 46) $ do
-      let ch = percentEncChar <|> unreservedChar
-      mx <- optional ch
-      case mx of
-        Nothing -> return []
-        Just x -> do
-          let r =
-                ch
-                  <|> try
-                    (char 45 <* (lookAhead . try) (ch <|> char 45))
-          xs <- many r
-          return (x : xs)
+    regName =
+      fmap (intercalate [46]) . flip sepBy1 (char 46) $
+        many (percentEncChar <|> unreservedChar)
 
 -- | Whether the bytes are a decimal octet of an IPv4 address.
 isDecOctet :: ByteString -> Bool
