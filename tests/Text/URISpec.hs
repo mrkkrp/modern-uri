@@ -1047,6 +1047,17 @@ parsing mk = do
     $ \s -> do
       uri <- parsed (mk s)
       URI.render uri `shouldBe` s
+  it "tells the path / from the empty path after an authority"
+    $ forM_
+      [ ("file:///", [""]),
+        ("file://", []),
+        ("https://example.com/", [""]),
+        ("https://example.com", [])
+      ]
+    $ \(s, segments) -> do
+      uri <- parsed (mk s)
+      URI.unRText <$> uriPath uri `shouldBe` segments
+      URI.render uri `shouldBe` s
   it "accepts an empty port and leaves it out" $ do
     uri <- parsed (mk "http://example.com:/")
     fmap URI.authPort (uriAuthority uri) `shouldBe` Right Nothing
