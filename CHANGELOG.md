@@ -12,6 +12,10 @@
   wrapping them around. [PR
   111](https://github.com/mrkkrp/modern-uri/pull/111).
 
+* The `Arbitrary` instances now generate schemes with `+`, `-`, and `.`
+  and IPv6 addresses with `::`. [PR
+  111](https://github.com/mrkkrp/modern-uri/pull/111).
+
 ## 0.3.6.1
 
 * Host now can contain unreserved characters rather than simply alpha
