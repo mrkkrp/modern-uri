@@ -154,7 +154,8 @@ data Authority = Authority
     authUserInfo :: Maybe UserInfo,
     -- | Host
     authHost :: RText 'Host,
-    -- | Port number
+    -- | Port number, 'Nothing' also for an empty port, which RFC 3986
+    -- recommends to leave out
     authPort :: Maybe Word
   }
   deriving (Show, Eq, Ord, Data, Generic)

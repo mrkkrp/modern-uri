@@ -741,6 +741,10 @@ parsing mk = do
     (uriAuthority nothing, uriTrailingSlash nothing)
       `shouldBe` (Left False, False)
     (uriAuthority root, uriTrailingSlash root) `shouldBe` (Left True, True)
+  it "accepts an empty port and leaves it out" $ do
+    uri <- parsed (mk "http://example.com:/")
+    fmap URI.authPort (uriAuthority uri) `shouldBe` Right Nothing
+    URI.render uri `shouldBe` "http://example.com/"
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
     mk "http://@example.com/" `shouldSatisfy` isLeft
