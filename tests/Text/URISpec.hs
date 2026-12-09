@@ -201,11 +201,12 @@ spec = do
       URI.mkHost "." `shouldRText` "."
       URI.mkHost "my-host." `shouldRText` "my-host."
       URI.mkHost "auth_service" `shouldRText` "auth_service"
-    it "rejects invalid hosts" $ do
-      URI.mkHost ")something"
-        `shouldThrow` (== RTextException Host ")something")
-      URI.mkHost "some@thing"
-        `shouldThrow` (== RTextException Host "some@thing")
+    it "accepts sub-delimiters in domain names" $ do
+      URI.mkHost ")something" `shouldRText` ")something"
+      URI.mkHost "a,b;C=d" `shouldRText` "a,b;c=d"
+    it "rejects invalid hosts" $
+      forM_ ["some@thing", "some/thing", "some thing"] $ \h ->
+        URI.mkHost h `shouldThrow` (== RTextException Host h)
   describe "mkUsername" $
     it "lifts any text into username" $
       property $ \txt -> do
@@ -282,6 +283,7 @@ spec = do
                 etok ':',
                 etok '?',
                 etok '[',
+                elabel "sub-delimiter",
                 elabel "unreserved character",
                 elabel "username",
                 eeof
@@ -356,6 +358,7 @@ spec = do
               [ utoks "foo%f0bar",
                 etok '%',
                 etok '.',
+                elabel "sub-delimiter",
                 elabel "unreserved character",
                 elabel "host that can be decoded as UTF-8"
               ]
@@ -425,6 +428,7 @@ spec = do
                 etok 58,
                 etok 63,
                 etok 91,
+                elabel "sub-delimiter",
                 elabel "unreserved character",
                 elabel "username",
                 eeof
@@ -451,6 +455,7 @@ spec = do
               [ utoks "foo%f0bar",
                 etok 37,
                 etok 46,
+                elabel "sub-delimiter",
                 elabel "unreserved character",
                 elabel "host that can be decoded as UTF-8"
               ]
@@ -770,6 +775,11 @@ parsing mk = do
       expected <- sequence query
       uriQuery uri `shouldBe` expected
       parsed (mk (URI.render uri)) `shouldReturn` uri
+  it "accepts sub-delimiters in domain names" $ do
+    uri <- parsed (mk "http://a,b;c=d!/")
+    host <- URI.mkHost "a,b;c=d!"
+    fmap URI.authHost (uriAuthority uri) `shouldBe` Right host
+    URI.render uri `shouldBe` "http://a,b;c=d!/"
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
   it "accepts the greatest port that fits in Word" $ do

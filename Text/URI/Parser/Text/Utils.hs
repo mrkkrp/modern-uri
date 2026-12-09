@@ -80,8 +80,8 @@ pHost pe =
     regName = fmap (intercalate ".") . flip sepBy1 (char '.') $ do
       many $
         if pe
-          then percentEncChar <|> unreservedChar
-          else unreservedCharUnicode
+          then percentEncChar <|> unreservedChar <|> subDelimChar
+          else unreservedCharUnicode <|> subDelimChar
 {-# INLINEABLE pHost #-}
 
 -- | Whether the text is a decimal octet of an IPv4 address.

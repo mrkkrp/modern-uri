@@ -1,5 +1,9 @@
 ## Unreleased
 
+* The parsers and `mkHost` now accept sub-delimiters in registered names,
+  as in `http://a,b;c=d/`, which RFC 3986 allows. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * `mkQueryKey` now accepts the empty key, and the parsers now accept any
   query that RFC 3986 allows: the empty query (`?`), empty parameters
   between ampersands (`?a&&b`, `?a=1&`), empty keys (`?=v`), and `=` in
