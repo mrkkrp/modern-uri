@@ -22,6 +22,7 @@ import Data.Char
   )
 import Data.Either (isLeft, isRight)
 import Data.Hashable (hash)
+import Data.List (tails)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.String (IsString (..))
@@ -1096,7 +1097,29 @@ parsing mk = do
   it "rejects ports that do not fit in Word" $ do
     let port = show (toInteger (maxBound :: Word) + 1)
     mk ("http://a:" <> T.pack port) `shouldSatisfy` isLeft
+  modifyMaxSuccess (const 10000) $ do
+    it "renders a URI reference as RFC 3986 normalizes it" $
+      forAll representableReference $ \s -> do
+        uri <- parsed (mk s)
+        URI.render uri `shouldBe` normalize s
+    it "splits a URI reference as appendix B of RFC 3986 does" $
+      forAll representableReference $ \s -> do
+        uri <- parsed (mk s)
+        let c = components s
+        URI.unRText <$> uriScheme uri `shouldBe` T.toLower <$> cScheme c
+        isRight (uriAuthority uri) `shouldBe` isJust (cAuthority c)
+        uriAuthority uri `shouldSatisfy` either (== absolute c) (const True)
+        URI.unRText <$> uriPath uri
+          `shouldBe` pathSegments (uriAuthority uri) c
+        null (uriQuery uri) `shouldBe` isNothing (cQuery c)
+        URI.unRText <$> uriFragment uri `shouldBe` decoded <$> cFragment c
   where
+    absolute c = "/" `T.isPrefixOf` cPath c
+    pathSegments authority c
+      | T.null (cPath c) = []
+      | isLeft authority && not (absolute c) =
+          decoded <$> T.splitOn "/" (cPath c)
+      | otherwise = decoded <$> drop 1 (T.splitOn "/" (cPath c))
     parsed = either throwIO return
     flag k = URI.QueryFlag <$> URI.mkQueryKey k
     param k v = URI.QueryParam <$> URI.mkQueryKey k <*> URI.mkQueryValue v
@@ -1242,21 +1265,34 @@ rfc3986 = (uriReference, ipv6Address)
     times n p = () <$ R.count n p
 
 -- | Whether a URI reference keeps within what the library can represent:
--- its percent-encoded bytes are UTF-8 and decode to what 'URI.mkHost'
--- accepts in a host, and its port fits in 'Word'.
+-- its percent-encoded bytes are UTF-8, those of its host decode to what
+-- 'URI.mkHost' accepts, and its port fits in 'Word'.
 representable :: Text -> Bool
 representable s =
-  not (T.isInfixOf "99999999999999999999" s || hasEncoding known)
+  not (T.isInfixOf "99999999999999999999" s)
+    && all (< 128) (encodedBytes (withoutUtf8 s))
+    && all inHost (encodedBytes (withoutUtf8 host))
   where
-    known =
-      foldr
-        (\x -> T.replace x "")
-        (T.toLower s)
-        ["%41", "%c3%a9", "%e2%9d%a4"]
-    hasEncoding =
-      any ((== 2) . T.length . T.takeWhile isHexDigit . T.take 2)
-        . drop 1
-        . T.splitOn "%"
+    -- The UTF-8 that the pieces of 'uriLike' percent-encode.
+    withoutUtf8 t =
+      foldr (\x -> T.replace x "") (T.toLower t) ["%c3%a9", "%e2%9d%a4"]
+    host =
+      case T.breakOn "@" <$> cAuthority (components s) of
+        Nothing -> ""
+        Just (authority, "") -> authority
+        Just (_, rest) -> T.drop 1 rest
+    inHost w =
+      let x = chr w
+       in isAscii x && isAlphaNum x || x `elem` ("-._~!$&'()*+,;=" :: String)
+
+-- | The bytes that text percent-encodes.
+encodedBytes :: Text -> [Int]
+encodedBytes t =
+  [ digitToInt h * 16 + digitToInt l
+  | '%' : h : l : _ <- tails (T.unpack t),
+    isHexDigit h,
+    isHexDigit l
+  ]
 
 -- | Text that looks like a URI reference, made of the pieces that the
 -- parsers tell apart.
@@ -1299,6 +1335,19 @@ uriLike = do
         "a",
         "Z",
         "%41",
+        "%7E",
+        "%2e",
+        "%3A",
+        "%3B",
+        "%2F",
+        "%3F",
+        "%23",
+        "%40",
+        "%20",
+        "%2B",
+        "%3D",
+        "%26",
+        "%25",
         "%c3%a9",
         "%C3%A9",
         "%E2%9D%A4",
@@ -1308,6 +1357,21 @@ uriLike = do
         " ",
         "й"
       ]
+
+-- | A URI reference that the parsers can represent.
+representableReference :: Gen Text
+representableReference =
+  uriLike `suchThat` \s -> isURIReference (T.unpack s) && representable s
+
+-- | Decode percent-encoded UTF-8.
+decoded :: Text -> Text
+decoded = TE.decodeUtf8 . B8.pack . go . T.unpack
+  where
+    go ('%' : h : l : rest) = x : go rest
+      where
+        x = chr (digitToInt h * 16 + digitToInt l)
+    go (x : rest) = x : go rest
+    go [] = []
 
 -- | Text that looks like a URI reference whose path has dot segments, made
 -- of the pieces that resolution tells apart.
