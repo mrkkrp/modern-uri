@@ -182,7 +182,11 @@ validIPv6 before = \case
     lastOnly = all (== 1) . drop 1 . reverse
 
 pUserInfo :: MonadParsec e ByteString m => m UserInfo
-pUserInfo = try $ do
+pUserInfo = do
+  -- Commit to user info only once an @ follows it, so that its errors are
+  -- reported.
+  void . label "username" . try . lookAhead $
+    takeWhileP Nothing isUserInfoChar *> char 64
   uiUsername <-
     liftR
       "username"
@@ -343,6 +347,11 @@ pchar' =
   where
     s = E.fromList (fromIntegral . ord <$> "!$'()*,;")
 {-# INLINE pchar' #-}
+
+-- | Whether a byte can occur in user info, taking a percent sign for the
+-- start of a percent-encoded byte.
+isUserInfoChar :: Word8 -> Bool
+isUserInfoChar x = isAsciiAlphaNum x || B.elem x "-._~!$&'()*+,;=:%"
 
 isAsciiAlpha :: Word8 -> Bool
 isAsciiAlpha x

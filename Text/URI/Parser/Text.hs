@@ -24,6 +24,7 @@ import Control.Monad
 import Control.Monad.Catch (MonadThrow (..))
 import Control.Monad.State.Strict
 import qualified Data.ByteString.Char8 as B8
+import Data.Char (isAlphaNum, isAscii)
 import qualified Data.List.NonEmpty as NE
 import Data.Maybe (catMaybes, isJust)
 import qualified Data.Set as S
@@ -102,7 +103,11 @@ pPort = do
 {-# INLINE pPort #-}
 
 pUserInfo :: MonadParsec e Text m => m UserInfo
-pUserInfo = try $ do
+pUserInfo = do
+  -- Commit to user info only once an @ follows it, so that its errors are
+  -- reported.
+  void . label "username" . try . lookAhead $
+    takeWhileP Nothing isUserInfoChar *> char '@'
   uiUsername <-
     liftR
       "username"
@@ -184,6 +189,12 @@ pFragment = do
 
 ----------------------------------------------------------------------------
 -- Helpers
+
+-- | Whether a character can occur in user info, taking a percent sign for
+-- the start of a percent-encoded byte.
+isUserInfoChar :: Char -> Bool
+isUserInfoChar x =
+  isAscii x && isAlphaNum x || x `elem` ("-._~!$&'()*+,;=:%" :: String)
 
 -- | Lift a smart constructor that consumes 'Text' into a parser.
 liftR ::
