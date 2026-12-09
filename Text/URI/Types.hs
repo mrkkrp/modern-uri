@@ -23,6 +23,7 @@ module Text.URI.Types
   ( -- * Data types
     URI (..),
     makeAbsolute,
+    encodedPath,
     isPathAbsolute,
     Authority (..),
     UserInfo (..),
@@ -60,7 +61,7 @@ import Data.Data (Data)
 import Data.Either (fromLeft)
 import Data.Hashable (Hashable)
 import Data.List (intercalate)
-import Data.Maybe (fromJust, fromMaybe, isJust)
+import Data.Maybe (fromJust, isJust)
 import Data.Proxy
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -142,11 +143,23 @@ instance TH.Lift URI where
 -- | Make a given 'URI' reference absolute using the supplied @'RText'
 -- 'Scheme'@ if necessary.
 makeAbsolute :: RText 'Scheme -> URI -> URI
-makeAbsolute scheme URI{..} =
-  URI
-    { uriScheme = pure (fromMaybe scheme uriScheme),
-      ..
-    }
+makeAbsolute scheme uri =
+  case uriScheme uri of
+    Just _ -> uri
+    Nothing ->
+      let path = encodedPath uri
+       in path `seq` uri{uriScheme = Just scheme, uriPath = path}
+
+-- | The path of a 'URI' as it is spelled: if the 'URI' is a relative-path
+-- reference, the colons of its first segment, which would make a scheme,
+-- are percent-encoded.
+encodedPath :: URI -> [RText 'PathPiece]
+encodedPath uri =
+  case (uriScheme uri, uriAuthority uri, uriPath uri) of
+    (Nothing, Left False, RText txt spelling : ps)
+      | T.elem ':' spelling -> RText txt (T.replace ":" "%3A" spelling) : ps
+    (_, _, ps) -> ps
+{-# INLINE encodedPath #-}
 
 -- | Return 'True' if the path in a given 'URI' is absolute.
 --

@@ -6,9 +6,20 @@ module Text.URISpec (spec) where
 
 import Control.Exception (SomeException, displayException, throwIO)
 import Control.Monad
+import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isAlpha, isAscii, isDigit, isHexDigit)
+import Data.Char
+  ( chr,
+    digitToInt,
+    isAlpha,
+    isAlphaNum,
+    isAscii,
+    isDigit,
+    isHexDigit,
+    toLower,
+    toUpper,
+  )
 import Data.Either (isLeft, isRight)
 import Data.Hashable (hash)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -133,11 +144,15 @@ spec = do
         property $ \scheme uri ->
           isJust (uriScheme uri) ==>
             uriScheme (URI.makeAbsolute scheme uri) `shouldBe` uriScheme uri
-    context "when given URI has no scheme" $
+    context "when given URI has no scheme" $ do
       it "sets the specified scheme" $
         property $ \scheme uri ->
           isNothing (uriScheme uri) ==>
             uriScheme (URI.makeAbsolute scheme uri) `shouldBe` Just scheme
+      it "keeps the colons of the first segment percent-encoded" $ do
+        scheme <- URI.mkScheme "s"
+        uri <- URI.mkURI "a%3Ab/c:d"
+        URI.render (URI.makeAbsolute scheme uri) `shouldBe` "s:a%3Ab/c:d"
   describe "isPathAbsolute" $ do
     context "when URI has authority component" $
       it "returns True" $
@@ -620,7 +635,8 @@ spec = do
         [ ("g", "http://a/g"),
           ("?y", "http://a?y"),
           ("", "http://a"),
-          ("#s", "http://a#s")
+          ("#s", "http://a#s"),
+          ("a%3Ab", "http://a/a%3Ab")
         ]
       $ \(r, e) ->
         it ("resolves reference \"" <> T.unpack r <> "\"") $
@@ -642,6 +658,41 @@ spec = do
       $ \(r, e) ->
         it ("resolves reference \"" <> T.unpack r <> "\"") $
           resolves "urn:example:a" r e
+    context "when base URI has a rootless path with a slash"
+      $ forM_
+        [ ("g", "urn:a/g"),
+          (".", "urn:a/"),
+          ("..", "urn:/"),
+          ("../g", "urn:/g"),
+          ("../..", "urn:/")
+        ]
+      $ \(r, e) ->
+        it ("resolves reference \"" <> T.unpack r <> "\"") $
+          resolves "urn:a/b" r e
+    context "when reference URI has a colon in its first segment"
+      $ forM_
+        [ ("a%3Ab", "http://a/b/c/a%3Ab"),
+          ("a%3Ab/c:d", "http://a/b/c/a%3Ab/c:d"),
+          ("./a:b", "http://a/b/c/a:b")
+        ]
+      $ \(r, e) ->
+        it ("keeps how reference \"" <> T.unpack r <> "\" spells it") $
+          testResolution r e
+    context "when reference URI has an empty path"
+      $ forM_
+        [ ("", "http://a/b/./c/../d?q"),
+          ("?y", "http://a/b/./c/../d?y"),
+          ("#s", "http://a/b/./c/../d?q#s")
+        ]
+      $ \(r, e) ->
+        it ("keeps the path of the base for \"" <> T.unpack r <> "\"") $
+          resolves "http://a/b/./c/../d?q" r e
+    it "agrees with section 5.2 of RFC 3986 on strings" $
+      forAll ((,) <$> baseLike <*> referenceLike) $ \(b, r) -> do
+        base <- URI.mkURI b
+        reference <- URI.mkURI r
+        fmap URI.render (URI.relativeTo reference base)
+          `shouldBe` Just (normalize (resolve (normalize r) (normalize b)))
     context "when base URI has no scheme" $
       it "returns Nothing" $
         property $ \reference base ->
@@ -705,6 +756,161 @@ resolves b r e = do
   reference <- URI.mkURI r
   expected <- URI.mkURI e
   URI.relativeTo reference base `shouldBe` Just expected
+
+-- | The components of a URI reference.
+data Components = Components
+  { cScheme :: Maybe Text,
+    cAuthority :: Maybe Text,
+    cPath :: Text,
+    cQuery :: Maybe Text,
+    cFragment :: Maybe Text
+  }
+  deriving (Eq, Show)
+
+-- | Split a URI reference into its components with the regular expression
+-- of appendix B of RFC 3986.
+components :: Text -> Components
+components s0 = Components scheme authority path query fragment
+  where
+    (scheme, s1) =
+      case T.break (`T.elem` ":/?#") s0 of
+        (x, s)
+          | not (T.null x),
+            Just s' <- T.stripPrefix ":" s ->
+              (Just x, s')
+        _ -> (Nothing, s0)
+    (authority, s2) =
+      case T.stripPrefix "//" s1 of
+        Just s -> first Just (T.break (`T.elem` "/?#") s)
+        Nothing -> (Nothing, s1)
+    (path, s3) = T.break (`T.elem` "?#") s2
+    (query, s4) =
+      case T.stripPrefix "?" s3 of
+        Just s -> first Just (T.break (== '#') s)
+        Nothing -> (Nothing, s3)
+    fragment = T.stripPrefix "#" s4
+
+-- | Recompose the components of a URI reference as section 5.3 of RFC 3986
+-- says.
+recompose :: Components -> Text
+recompose (Components scheme authority path query fragment) =
+  maybe "" (<> ":") scheme
+    <> maybe "" ("//" <>) authority
+    <> path
+    <> maybe "" ("?" <>) query
+    <> maybe "" ("#" <>) fragment
+
+-- | Resolve a reference against a base as section 5.2 of RFC 3986 says.
+--
+-- Where the path of the target has no authority and begins with two
+-- slashes, which RFC 3986 leaves unresolved since they would make an
+-- authority, it puts the dot segment before the path as the renders do.
+resolve ::
+  -- | Reference
+  Text ->
+  -- | Base
+  Text ->
+  Text
+resolve r b = recompose (guarded target)
+  where
+    rc = components r
+    bc = components b
+    target
+      | isJust (cScheme rc) = rc{cPath = removeDots (cPath rc)}
+      | isJust (cAuthority rc) =
+          rc{cScheme = cScheme bc, cPath = removeDots (cPath rc)}
+      | T.null (cPath rc) =
+          rc
+            { cScheme = cScheme bc,
+              cAuthority = cAuthority bc,
+              cPath = cPath bc,
+              cQuery = maybe (cQuery bc) Just (cQuery rc)
+            }
+      | otherwise =
+          rc
+            { cScheme = cScheme bc,
+              cAuthority = cAuthority bc,
+              cPath =
+                removeDots $
+                  if "/" `T.isPrefixOf` cPath rc then cPath rc else merged
+            }
+    merged
+      | isJust (cAuthority bc) && T.null (cPath bc) = "/" <> cPath rc
+      | otherwise = T.dropWhileEnd (/= '/') (cPath bc) <> cPath rc
+    guarded t
+      | isNothing (cAuthority t),
+        "//" `T.isPrefixOf` cPath t =
+          t{cPath = "/." <> cPath t}
+      | otherwise = t
+
+-- | Remove dot segments from a path as section 5.2.4 of RFC 3986 says.
+removeDots :: Text -> Text
+removeDots = go ""
+  where
+    go out i
+      | T.null i = out
+      | Just i' <- T.stripPrefix "../" i = go out i'
+      | Just i' <- T.stripPrefix "./" i = go out i'
+      | Just i' <- T.stripPrefix "/./" i = go out ("/" <> i')
+      | i == "/." = go out "/"
+      | Just i' <- T.stripPrefix "/../" i = go (up out) ("/" <> i')
+      | i == "/.." = go (up out) "/"
+      | i == "." || i == ".." = out
+      | otherwise =
+          let (slash, i') =
+                if "/" `T.isPrefixOf` i then T.splitAt 1 i else ("", i)
+              (segment, rest) = T.break (== '/') i'
+           in go (out <> slash <> segment) rest
+    up out =
+      case T.breakOnEnd "/" out of
+        (kept, _) -> if T.null kept then "" else T.init kept
+
+-- | Normalize a URI reference as section 6.2.2 of RFC 3986 lets one, save
+-- for removing dot segments: write the scheme and the host in lower case,
+-- decode percent-encoded unreserved characters, and write the other
+-- percent-encodings in upper case.
+--
+-- Two other normalizations are those the parsers make: leaving out an
+-- empty port, which section 6.2.3 of RFC 3986 recommends, and the leading
+-- zeros of a port, which a 'Word' does not keep.
+normalize :: Text -> Text
+normalize s =
+  recompose
+    c
+      { cScheme = T.toLower <$> cScheme c,
+        cAuthority = authority <$> cAuthority c,
+        cPath = encodings False (cPath c),
+        cQuery = encodings False <$> cQuery c,
+        cFragment = encodings False <$> cFragment c
+      }
+  where
+    c = components s
+    authority a =
+      let (userinfo, hostport) =
+            case T.breakOn "@" a of
+              (x, rest) | not (T.null rest) -> (Just x, T.drop 1 rest)
+              _ -> (Nothing, a)
+          (host, port) =
+            case T.breakOn "]" hostport of
+              (x, rest) | "[" `T.isPrefixOf` x -> (x <> "]", T.drop 2 rest)
+              _ -> T.drop 1 <$> T.breakOn ":" hostport
+       in maybe "" ((<> "@") . encodings False) userinfo
+            <> encodings True host
+            <> if T.null port then "" else ":" <> decimal port
+    decimal p =
+      let p' = T.dropWhile (== '0') p
+       in if T.null p' then "0" else p'
+    encodings lower = T.pack . go . T.unpack
+      where
+        go ('%' : h : l : rest)
+          | isAscii x && isAlphaNum x || x `elem` ("-._~" :: String) =
+              caseOf x : go rest
+          | otherwise = '%' : toUpper h : toUpper l : go rest
+          where
+            x = chr (digitToInt h * 16 + digitToInt l)
+        go (x : rest) = caseOf x : go rest
+        go [] = []
+        caseOf = if lower then toLower else id
 
 -- | What both parsers do, given a parser that runs one of them.
 parsing :: (Text -> Either SomeException URI) -> Spec
@@ -1101,6 +1307,49 @@ uriLike = do
         "%g0",
         " ",
         "й"
+      ]
+
+-- | Text that looks like a URI reference whose path has dot segments, made
+-- of the pieces that resolution tells apart.
+referenceLike :: Gen Text
+referenceLike =
+  referenceWith ["", "", "", "/", "//h", "//h/", "s:", "S:/", "s://h"]
+
+-- | Like 'referenceLike', but with a scheme.
+baseLike :: Gen Text
+baseLike =
+  referenceWith ["s:", "s:/", "s://h", "s://h/", "S://U@H:08/"]
+
+-- | A URI reference that begins with one of the given prefixes and is
+-- valid, its path made of dot segments and other pieces.
+referenceWith :: [Text] -> Gen Text
+referenceWith prefixes = flip suchThat valid $ do
+  prefix <- elements prefixes
+  path <- T.intercalate "/" <$> scale (`div` 2) (listOf (elements segments))
+  query <- elements ["", "?", "?y", "?y=/./x"]
+  fragment <- elements ["", "#", "#s/../x"]
+  return (prefix <> path <> query <> fragment)
+  where
+    -- The percent-encoded pieces are all representable but in a host.
+    valid s =
+      isURIReference (T.unpack s)
+        && maybe True (T.all (/= '%')) (cAuthority (components s))
+    segments =
+      [ "",
+        ".",
+        "..",
+        "%2E",
+        "%2e%2E",
+        "a",
+        "b",
+        ".a",
+        "a.",
+        "..a",
+        "g;x=1",
+        "%3B",
+        "%3A",
+        "%41",
+        ":"
       ]
 
 -- | Construct a test URI.

@@ -1,5 +1,17 @@
 ## Unreleased
 
+* `relativeTo` now follows section 5.2 of RFC 3986 where it did not: it
+  keeps the path of the base as it is, dot segments included, for a
+  reference with an empty path, and it removes dot segments from a
+  relative path as RFC 3986 does, so `..` against `urn:a/b` resolves to
+  `urn:/`. [PR 117](https://github.com/mrkkrp/modern-uri/pull/117).
+
+* `relativeTo` and `makeAbsolute` now keep the colons that the first
+  segment of a relative-path reference percent-encodes, as in `a%3Ab`,
+  percent-encoded, rather than write them as they are once the result has
+  a scheme, since RFC 3986 does not let a colon stand for its
+  percent-encoding. [PR 117](https://github.com/mrkkrp/modern-uri/pull/117).
+
 * `RText` now holds how a component is spelled in a URI along with its
   text, which in most cases is the text itself. The smart constructors
   percent-encode the text where needed, while the parsers keep the

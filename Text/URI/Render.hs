@@ -33,7 +33,6 @@ import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
 import Data.Kind (Type)
 import Data.List (intersperse)
-import Data.Maybe (isNothing)
 import Data.Proxy
 import Data.Reflection
 import qualified Data.Semigroup as S
@@ -108,10 +107,8 @@ renderWord ::
 renderWord = Tagged . rWord (reflect (Proxy :: Proxy s))
 
 renderText :: forall s b l. Reifies s (Renders b) => RText l -> Tagged s b
-renderText (RText _ spelling) = renderSpelling spelling
-
-renderSpelling :: forall s b. Reifies s (Renders b) => Text -> Tagged s b
-renderSpelling = Tagged . rText (reflect (Proxy :: Proxy s))
+renderText (RText _ spelling) =
+  Tagged (rText (reflect (Proxy :: Proxy s)) spelling)
 
 ----------------------------------------------------------------------------
 -- Generic render
@@ -123,12 +120,12 @@ type Render a b =
   Tagged s b
 
 genericRender :: Render URI b
-genericRender URI{..} =
+genericRender uri@URI{..} =
   mconcat
     [ rJust rScheme uriScheme,
       rJust rAuthority (either (const Nothing) Just uriAuthority),
       rAbsPathSlash uriAuthority uriPath,
-      rPath (isNothing uriScheme && uriAuthority == Left False) uriPath,
+      rPath (encodedPath uri),
       rQuery uriQuery,
       rJust rFragment uriFragment
     ]
@@ -171,14 +168,8 @@ rAbsPathSlash (Left isAbsolute) ps
   | otherwise = mempty
 {-# INLINE rAbsPathSlash #-}
 
--- | Render path segments, percent-encoding the colons of the first one if
--- asked, which in a relative-path reference would make a scheme.
-rPath :: Bool -> Render [RText 'PathPiece] b
-rPath _ [] = mempty
-rPath escapeColons (RText _ x : xs) =
-  mconcat (intersperse "/" (renderSpelling x' : fmap renderText xs))
-  where
-    x' = if escapeColons then T.replace ":" "%3A" x else x
+rPath :: Render [RText 'PathPiece] b
+rPath ps = mconcat (intersperse "/" (renderText <$> ps))
 {-# INLINE rPath #-}
 
 rQuery :: Render [QueryParam] b
