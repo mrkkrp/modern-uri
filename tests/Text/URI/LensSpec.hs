@@ -3,11 +3,8 @@
 
 module Text.URI.LensSpec (spec) where
 
-import Data.Bifunctor (first)
 import Data.Functor.Const
 import Data.Functor.Identity
-import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (isJust, maybeToList)
 import Data.Monoid (First (..))
 import Data.Profunctor (Choice)
 import Data.Tagged
@@ -23,45 +20,16 @@ spec = do
   describe "uriScheme" $ lensLaws L.uriScheme
   describe "uriAuthority" $ lensLaws L.uriAuthority
   describe "uriPath" $ do
-    it "gets what it sets" $
-      property $ \uri xs ->
-        view L.uriPath (set L.uriPath xs uri) `shouldBe` xs
-    it "sets what it gets" $
-      property $ \uri ->
-        set L.uriPath (view L.uriPath uri) uri `shouldBe` uri
-    it "sets twice as it sets once, unless it removes the path first" $
-      property $ \uri x xs ys ->
-        set L.uriPath ys (set L.uriPath (x : xs) uri)
-          `shouldBe` set L.uriPath ys uri
-    it "forgets the trailing slash when it removes the path" $
-      property $ \uri x ->
-        uriPath (set L.uriPath [x] (set L.uriPath [] uri))
-          `shouldBe` Just (False, x :| [])
+    lensLaws L.uriPath
     it "keeps the trailing slash" $
-      property $ \uri x ->
-        isJust (uriPath uri) ==>
-          fmap fst (uriPath (set L.uriPath [x] uri))
-            `shouldBe` fmap fst (uriPath uri)
-    it "adds a path without a trailing slash" $
-      property $ \uri x ->
-        uriPath (set L.uriPath [x] uri{uriPath = Nothing})
-          `shouldBe` Just (False, x :| [])
-    it "removes the path when given no pieces" $
-      property $ \uri ->
-        uriPath (set L.uriPath [] uri) `shouldBe` Nothing
+      property $ \uri xs ->
+        uriTrailingSlash (set L.uriPath xs uri)
+          `shouldBe` uriTrailingSlash uri
   describe "isPathAbsolute" $
     it "tells if the path is absolute" $
       property $ \uri ->
         view L.isPathAbsolute uri `shouldBe` URI.isPathAbsolute uri
-  describe "uriTrailingSlash" $ do
-    it "targets the trailing slash of the path" $
-      property $ \uri ->
-        toListOf L.uriTrailingSlash uri
-          `shouldBe` fmap fst (maybeToList (uriPath uri))
-    it "sets the trailing slash of the path" $
-      property $ \uri x ->
-        uriPath (set L.uriTrailingSlash x uri)
-          `shouldBe` fmap (first (const x)) (uriPath uri)
+  describe "uriTrailingSlash" $ lensLaws L.uriTrailingSlash
   describe "uriQuery" $ lensLaws L.uriQuery
   describe "uriFragment" $ lensLaws L.uriFragment
   describe "authUserInfo" $ lensLaws L.authUserInfo

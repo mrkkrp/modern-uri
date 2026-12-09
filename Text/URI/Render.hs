@@ -184,7 +184,7 @@ genericRender URI{..} =
     [ rJust rScheme uriScheme,
       rJust rAuthority (either (const Nothing) Just uriAuthority),
       rAbsPathSlash uriAuthority uriPath,
-      rPath uriPath,
+      rPath uriAuthority uriTrailingSlash uriPath,
       rQuery uriQuery,
       rJust rFragment uriFragment
     ]
@@ -216,23 +216,18 @@ rUserInfo UserInfo{..} =
     ]
 {-# INLINE rUserInfo #-}
 
-rAbsPathSlash ::
-  Either Bool a ->
-  Render (Maybe (Bool, NonEmpty (RText 'PathPiece))) b
+rAbsPathSlash :: Either Bool a -> Render [RText 'PathPiece] b
 rAbsPathSlash (Left isAbsolute) _ = if isAbsolute then "/" else mempty
-rAbsPathSlash (Right _) Nothing = mempty
-rAbsPathSlash (Right _) (Just _) = "/"
+rAbsPathSlash (Right _) [] = mempty
+rAbsPathSlash (Right _) (_ : _) = "/"
 {-# INLINE rAbsPathSlash #-}
 
-rPath :: Render (Maybe (Bool, NonEmpty (RText 'PathPiece))) b
-rPath path =
-  case path of
-    Nothing -> mempty
-    Just (trailingSlash, ps) ->
-      ( mconcat . intersperse "/" $ case ps of
-          (x :| xs) -> renderTextEscaping 58 x : fmap renderText xs
-      )
-        <> if trailingSlash then "/" else mempty
+rPath :: Either Bool a -> Bool -> Render [RText 'PathPiece] b
+rPath (Right _) True [] = "/"
+rPath _ _ [] = mempty
+rPath _ trailingSlash (x : xs) =
+  mconcat (intersperse "/" (renderTextEscaping 58 x : fmap renderText xs))
+    <> if trailingSlash then "/" else mempty
 {-# INLINE rPath #-}
 
 rQuery :: Render [QueryParam] b

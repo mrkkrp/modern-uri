@@ -1,8 +1,6 @@
-{-# LANGUAGE CPP #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RankNTypes #-}
-{-# LANGUAGE TupleSections #-}
 
 -- |
 -- Module      :  Text.URI.Lens
@@ -37,7 +35,6 @@ where
 
 import Data.Foldable (find)
 import Data.Functor.Contravariant
-import qualified Data.List.NonEmpty as NE
 import Data.Maybe (isJust)
 import Data.Profunctor
 import Data.Text (Text)
@@ -52,10 +49,6 @@ import Text.URI.Types
   )
 import qualified Text.URI.Types as URI
 
-#if !MIN_VERSION_base(4,18,0)
-import Control.Applicative (liftA2)
-#endif
-
 -- | 'URI' scheme lens.
 uriScheme :: Lens' URI (Maybe (RText 'Scheme))
 uriScheme f s = (\x -> s{URI.uriScheme = x}) <$> f (URI.uriScheme s)
@@ -69,11 +62,7 @@ uriAuthority f s = (\x -> s{URI.uriAuthority = x}) <$> f (URI.uriAuthority s)
 
 -- | 'URI' path lens.
 uriPath :: Lens' URI [RText 'PathPiece]
-uriPath f s = (\x -> s{URI.uriPath = (ts,) <$> NE.nonEmpty x}) <$> f ps
-  where
-    ts = maybe False fst path
-    ps = maybe [] (NE.toList . snd) path
-    path = URI.uriPath s
+uriPath f s = (\x -> s{URI.uriPath = x}) <$> f (URI.uriPath s)
 
 -- | A getter that can tell if the path component of a 'URI' is absolute.
 --
@@ -81,16 +70,15 @@ uriPath f s = (\x -> s{URI.uriPath = (ts,) <$> NE.nonEmpty x}) <$> f ps
 isPathAbsolute :: Getter URI Bool
 isPathAbsolute = to URI.isPathAbsolute
 
--- | A 0-1 traversal allowing one to view and manipulate the trailing slash.
+-- | 'URI' trailing slash lens.
+--
+-- __Note__: before version /0.4.0.0/ this was a 0-1 traversal that
+-- focused on nothing when the path was empty.
 --
 -- @since 0.2.0.0
-uriTrailingSlash :: Traversal' URI Bool
+uriTrailingSlash :: Lens' URI Bool
 uriTrailingSlash f s =
-  (\x -> s{URI.uriPath = liftA2 (,) x ps}) <$> traverse f ts
-  where
-    ts = fst <$> path
-    ps = snd <$> path
-    path = URI.uriPath s
+  (\x -> s{URI.uriTrailingSlash = x}) <$> f (URI.uriTrailingSlash s)
 
 -- | 'URI' query params lens.
 uriQuery :: Lens' URI [URI.QueryParam]
