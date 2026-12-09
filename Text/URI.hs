@@ -135,6 +135,28 @@ emptyURI =
 -- If the base 'URI' is not absolute itself (that is, it has no scheme),
 -- this function returns 'Nothing'.
 --
+-- > base <- mkURI "http://a/b/c/d;p?q"
+-- > reference <- mkURI "../g"
+-- > render <$> relativeTo reference base -- Just "http://a/b/g"
+--
+-- These are more references resolved against the same base, the one that
+-- the examples of section 5.4 of RFC 3986 use:
+--
+-- > "g"          -> "http://a/b/c/g"
+-- > "g/"         -> "http://a/b/c/g/"
+-- > "./g"        -> "http://a/b/c/g"
+-- > "/g"         -> "http://a/g"
+-- > "//g"        -> "http://g"
+-- > "g:h"        -> "g:h"
+-- > "?y"         -> "http://a/b/c/d;p?y"
+-- > "#s"         -> "http://a/b/c/d;p?q#s"
+-- > "g?y#s"      -> "http://a/b/c/g?y#s"
+-- > ""           -> "http://a/b/c/d;p?q"
+-- > "."          -> "http://a/b/c/"
+-- > ".."         -> "http://a/b/"
+-- > "../.."      -> "http://a/"
+-- > "../../../g" -> "http://a/g"
+--
 -- See also: <https://tools.ietf.org/html/rfc3986#section-5.2>.
 --
 -- @since 0.2.0.0
