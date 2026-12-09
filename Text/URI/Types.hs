@@ -8,7 +8,6 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TemplateHaskellQuotes #-}
-{-# LANGUAGE TupleSections #-}
 
 -- |
 -- Module      :  Text.URI.Types
@@ -59,8 +58,6 @@ import Data.Data (Data)
 import Data.Either (fromLeft)
 import Data.Hashable (Hashable)
 import Data.List (intercalate)
-import Data.List.NonEmpty (NonEmpty (..))
-import qualified Data.List.NonEmpty as NE
 import Data.Maybe (fromJust, fromMaybe, isJust)
 import Data.Proxy
 import Data.Text (Text)
@@ -93,13 +90,18 @@ data URI = URI
     -- __Note__: before version /0.1.0.0/ type of 'uriAuthority' was
     -- @'Maybe' 'Authority'@
     uriAuthority :: Either Bool Authority,
-    -- | 'Nothing' represents the empty path, while 'Just' contains an
-    -- indication 'Bool' whether the path component has a trailing slash,
-    -- and the collection of path pieces @'NonEmpty' ('RText' 'PathPiece')@.
+    -- | Path pieces, none for the empty path and the path @\/@
     --
-    -- __Note__: before version /0.2.0.0/ type of 'uriPath' was @['RText'
-    -- 'PathPiece']@.
-    uriPath :: Maybe (Bool, NonEmpty (RText 'PathPiece)),
+    -- __Note__: from version /0.2.0.0/ until /0.4.0.0/ type of 'uriPath'
+    -- was @Maybe (Bool, NonEmpty (RText 'PathPiece'))@, where the
+    -- 'Bool' was 'uriTrailingSlash' and an empty path had none
+    uriPath :: [RText 'PathPiece],
+    -- | Whether the path ends with a slash, as @\/@ and @a\/@ do; without
+    -- an authority, an empty path ends with a slash exactly when it is
+    -- absolute, see 'uriAuthority'
+    --
+    -- @since 0.4.0.0
+    uriTrailingSlash :: Bool,
     -- | Query parameters, RFC 3986 does not define the inner organization
     -- of the query string, so we deconstruct it following RFC 1866 here
     uriQuery :: [QueryParam],
@@ -112,17 +114,17 @@ data URI = URI
 instance Hashable URI
 
 instance Arbitrary URI where
-  arbitrary =
-    URI
-      <$> arbitrary
-      <*> arbitrary
-      <*> ( do
-              mpieces <- NE.nonEmpty <$> arbitrary
-              trailingSlash <- arbitrary
-              return ((trailingSlash,) <$> mpieces)
-          )
-      <*> arbitrary
-      <*> arbitrary
+  arbitrary = do
+    uriScheme <- arbitrary
+    uriAuthority <- arbitrary
+    uriPath <- arbitrary
+    uriTrailingSlash <-
+      case (uriAuthority, uriPath) of
+        (Left absolute, []) -> return absolute
+        _ -> arbitrary
+    uriQuery <- arbitrary
+    uriFragment <- arbitrary
+    return URI{..}
 
 instance NFData URI
 

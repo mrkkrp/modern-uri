@@ -1,5 +1,19 @@
 ## Unreleased
 
+* `uriPath` is now `[RText 'PathPiece]`, and the trailing slash is in the
+  new field `uriTrailingSlash`, which an empty path can also have. So
+  `https://example.com/` and `https://example.com` are now parsed into
+  different URIs and rendered as they were, and `relativeTo` keeps the
+  slash of results such as `http://a/`. [PR
+  112](https://github.com/mrkkrp/modern-uri/pull/112).
+
+* The `uriPath` lens is now lawful, and `uriTrailingSlash` is now a lens
+  rather than a 0-1 traversal. [PR
+  112](https://github.com/mrkkrp/modern-uri/pull/112).
+
+* `relativeTo` no longer takes the query of the base for the reference `/`.
+  [PR 112](https://github.com/mrkkrp/modern-uri/pull/112).
+
 * The parsers now reject a path that follows an authority without a slash,
   such as the `a` in `http://example.com:80a`, instead of inserting the
   slash. [PR 111](https://github.com/mrkkrp/modern-uri/pull/111).

@@ -11,7 +11,6 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Either (isLeft)
 import Data.Hashable (hash)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.List.NonEmpty qualified as NE
 import Data.Maybe (isJust, isNothing)
 import Data.String (IsString (..))
 import Data.Text (Text)
@@ -51,7 +50,8 @@ spec = do
                     URI.authHost = host,
                     URI.authPort = Just 3000
                   },
-            uriPath = Just (False, NE.fromList path),
+            uriPath = path,
+            uriTrailingSlash = False,
             uriQuery = [],
             uriFragment = Nothing
           }
@@ -297,7 +297,8 @@ spec = do
                     URI.authHost = host,
                     URI.authPort = Just 443
                   },
-            uriPath = Nothing,
+            uriPath = [],
+            uriTrailingSlash = True,
             uriQuery = [],
             uriFragment = Nothing
           }
@@ -317,7 +318,8 @@ spec = do
                     URI.authHost = host,
                     URI.authPort = Nothing
                   },
-            uriPath = Just (False, ppetc :| [pphosts]),
+            uriPath = [ppetc, pphosts],
+            uriTrailingSlash = False,
             uriQuery = [],
             uriFragment = Nothing
           }
@@ -438,7 +440,7 @@ spec = do
         secondSeg <- URI.mkPathPiece "se:cond"
         let uri =
               URI.emptyURI
-                { uriPath = Just (False, firstSeg :| [secondSeg])
+                { uriPath = [firstSeg, secondSeg]
                 }
         URI.render uri `shouldBe` "fir%3ast/se:cond"
         URI.renderBs uri `shouldBe` "fir%3ast/se:cond"
@@ -447,6 +449,11 @@ spec = do
       $ it "does not escape them"
       $ (URI.render <$> URI.mkURI "a+b.c-d:path")
         `shouldReturn` "a+b.c-d:path"
+    context "when URI has the path /" $
+      it "is rendered with the slash" $ do
+        let uriWithSlash = "https://example.com/"
+        uri <- URI.mkURI uriWithSlash
+        URI.render uri `shouldBe` uriWithSlash
     context "when URI has no path" $
       it "is rendered without trailing slash" $ do
         let uriWithoutSlash = "https://example.com"
@@ -487,6 +494,19 @@ spec = do
       $ \(r, e) ->
         it ("resolves reference \"" <> T.unpack r <> "\"") $
           resolves "http://a/b/c/" r e
+    context "when reference URI is the path /"
+      $ it "resolves it to the root of the base"
+      $ resolves "http://a/b/c/d;p?q" "/" "http://a/"
+    context "when base URI has the path /"
+      $ forM_
+        [ ("g", "http://a/g"),
+          ("..", "http://a/"),
+          ("", "http://a/"),
+          ("?y", "http://a/?y")
+        ]
+      $ \(r, e) ->
+        it ("resolves reference \"" <> T.unpack r <> "\"") $
+          resolves "http://a/" r e
     context "when base URI has no path"
       $ forM_
         [ ("g", "http://a/g"),
@@ -581,7 +601,7 @@ parsing mk = do
         uri <- parsed (mk ("http://" <> h <> "/"))
         uriAuthority uri
           `shouldBe` Right (URI.Authority Nothing host Nothing)
-        uriPath uri `shouldBe` Nothing
+        uriPath uri `shouldBe` []
   it "parses IPv6 literals"
     $ forM_
       [ "[0123:4567:89ab:cdef:0:0:0:0]",
@@ -611,7 +631,7 @@ parsing mk = do
   it "decodes percent-encoding in upper and lower case" $ do
     uri <- parsed (mk "http://a/%C3%A9%c3%a9")
     piece <- URI.mkPathPiece "éé"
-    uriPath uri `shouldBe` Just (False, piece :| [])
+    uriPath uri `shouldBe` [piece]
   it "rejects percent-encoded sequences that are not UTF-8"
     $ forM_
       [ "http://caf%C3@example.com/",
@@ -623,6 +643,18 @@ parsing mk = do
         "http://example.com/#caf%C3"
       ]
     $ \s -> mk s `shouldSatisfy` isLeft
+  it "tells the empty path from the path / after an authority" $ do
+    withoutSlash <- parsed (mk "https://example.com")
+    withSlash <- parsed (mk "https://example.com/")
+    (uriPath withoutSlash, uriTrailingSlash withoutSlash)
+      `shouldBe` ([], False)
+    (uriPath withSlash, uriTrailingSlash withSlash) `shouldBe` ([], True)
+  it "tells the empty path from the path / without an authority" $ do
+    nothing <- parsed (mk "")
+    root <- parsed (mk "/")
+    (uriAuthority nothing, uriTrailingSlash nothing)
+      `shouldBe` (Left False, False)
+    (uriAuthority root, uriTrailingSlash root) `shouldBe` (Left True, True)
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
     mk "http://@example.com/" `shouldSatisfy` isLeft
@@ -712,7 +744,8 @@ mkTestURI = do
                 URI.authHost = host,
                 URI.authPort = Just 443
               },
-        uriPath = Just (False, NE.fromList path),
+        uriPath = path,
+        uriTrailingSlash = False,
         uriQuery = [URI.QueryParam k v],
         uriFragment = Just fragment
       }

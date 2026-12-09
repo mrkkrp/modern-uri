@@ -1,6 +1,5 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TupleSections #-}
 
 -- |
 -- Module      :  Text.URI
@@ -69,10 +68,7 @@ module Text.URI
   )
 where
 
-import Data.Either (isLeft)
-import Data.List.NonEmpty (NonEmpty (..))
-import qualified Data.List.NonEmpty as NE
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (isJust)
 
 import Text.URI.Parser.ByteString
 import Text.URI.Parser.Text
@@ -87,7 +83,8 @@ emptyURI =
   URI
     { uriScheme = Nothing,
       uriAuthority = Left False,
-      uriPath = Nothing,
+      uriPath = [],
+      uriTrailingSlash = False,
       uriQuery = [],
       uriFragment = Nothing
     }
@@ -138,48 +135,58 @@ relativeTo r base =
   case uriScheme base of
     Nothing -> Nothing
     Just bscheme ->
-      Just $
+      Just . canonical $
         if isJust (uriScheme r)
-          then r{uriPath = uriPath r >>= removeDotSegments}
+          then withPath (uriPath r, uriTrailingSlash r) r
           else
-            r
-              { uriScheme = Just bscheme,
-                uriAuthority = case uriAuthority r of
-                  Right auth -> Right auth
-                  Left rabs ->
-                    case uriAuthority base of
-                      Right auth -> Right auth
-                      Left babs -> Left (babs || rabs),
-                uriPath =
-                  (>>= removeDotSegments) $
-                    if isPathAbsolute r
-                      then uriPath r
-                      else case (uriPath base, uriPath r) of
-                        (Nothing, Nothing) -> Nothing
-                        (Just b', Nothing) -> Just b'
-                        (Nothing, Just r') -> Just r'
-                        (Just (bt, bps), Just (rt, rps)) ->
-                          fmap (rt,) . NE.nonEmpty $
-                            (if bt then NE.toList bps else NE.init bps)
-                              <> NE.toList rps,
-                uriQuery =
-                  if isLeft (uriAuthority r)
-                    && isNothing (uriPath r)
-                    && null (uriQuery r)
-                    then uriQuery base
-                    else uriQuery r
-              }
+            withPath
+              ( if isPathAbsolute r
+                  then (uriPath r, uriTrailingSlash r)
+                  else
+                    if null (uriPath r)
+                      then (uriPath base, uriTrailingSlash base)
+                      else
+                        ( directory (uriPath base) <> uriPath r,
+                          uriTrailingSlash r
+                        )
+              )
+              r
+                { uriScheme = Just bscheme,
+                  uriAuthority = case uriAuthority r of
+                    Right auth -> Right auth
+                    Left rabs ->
+                      case uriAuthority base of
+                        Right auth -> Right auth
+                        Left babs -> Left (babs || rabs),
+                  uriQuery =
+                    if not (isPathAbsolute r)
+                      && null (uriPath r)
+                      && null (uriQuery r)
+                      then uriQuery base
+                      else uriQuery r
+                }
+  where
+    withPath path t =
+      let (ps, ts) = removeDotSegments path
+       in t{uriPath = ps, uriTrailingSlash = ts}
+    directory ps
+      | uriTrailingSlash base = ps
+      | otherwise = take (length ps - 1) ps
+    canonical t =
+      case (uriAuthority t, uriPath t) of
+        (Left absolute, []) -> t{uriTrailingSlash = absolute}
+        _ -> t
 
 ----------------------------------------------------------------------------
 -- Helpers
 
 -- | Remove dot segments from a path.
 removeDotSegments ::
-  (Bool, NonEmpty (RText 'PathPiece)) ->
-  Maybe (Bool, NonEmpty (RText 'PathPiece))
-removeDotSegments (trailSlash, path) = go [] (NE.toList path) trailSlash
+  ([RText 'PathPiece], Bool) ->
+  ([RText 'PathPiece], Bool)
+removeDotSegments (path, trailingSlash) = go [] path trailingSlash
   where
-    go out [] ts = (fmap (ts,) . NE.nonEmpty . reverse) out
+    go out [] ts = (reverse out, ts)
     go out (x : xs) ts
       | unRText x == "." = go out xs (null xs || ts)
       | unRText x == ".." = go (drop 1 out) xs (null xs || ts)

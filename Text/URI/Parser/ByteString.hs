@@ -27,7 +27,6 @@ import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.Char
 import Data.List (intercalate)
-import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NE
 import Data.Maybe (catMaybes, isJust, maybeToList)
 import qualified Data.Set as E
@@ -66,7 +65,7 @@ parserBs :: MonadParsec e ByteString m => m URI
 parserBs = do
   uriScheme <- optional (try pScheme)
   mauth <- optional pAuthority
-  (absPath, uriPath) <- pPath (isJust mauth)
+  (absPath, uriPath, uriTrailingSlash) <- pPath (isJust mauth)
   uriQuery <- option [] pQuery
   uriFragment <- optional pFragment
   let uriAuthority = maybe (Left absPath) Right mauth
@@ -184,7 +183,7 @@ pUserInfo = try $ do
 pPath ::
   MonadParsec e ByteString m =>
   Bool ->
-  m (Bool, Maybe (Bool, NonEmpty (RText 'PathPiece)))
+  m (Bool, [RText 'PathPiece], Bool)
 pPath hasAuth = do
   doubleSlash <- lookAhead (option False (True <$ string "//"))
   when (doubleSlash && not hasAuth) $
@@ -208,9 +207,8 @@ pPath hasAuth = do
   let pieces = catMaybes maybePieces
   return
     ( absPath,
-      case NE.nonEmpty pieces of
-        Nothing -> Nothing
-        Just ps -> Just (trailingSlash, ps)
+      pieces,
+      if hasAuth || not (null pieces) then trailingSlash else absPath
     )
 {-# INLINE pPath #-}
 

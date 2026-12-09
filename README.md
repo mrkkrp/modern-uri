@@ -63,7 +63,7 @@ it manually like so:
 λ> host <- URI.mkHost "markkarpov.com"
 λ> host
 "markkarpov.com"
-λ> let uri = URI.URI (Just scheme) (Right (URI.Authority Nothing host Nothing)) Nothing [] Nothing
+λ> let uri = URI.URI (Just scheme) (Right (URI.Authority Nothing host Nothing)) [] False [] Nothing
 λ> uri
 URI
   { uriScheme = Just "https",
@@ -75,7 +75,8 @@ URI
               authPort = Nothing
             }
         ),
-    uriPath = Nothing,
+    uriPath = [],
+    uriTrailingSlash = False,
     uriQuery = [],
     uriFragment = Nothing
   }
@@ -104,7 +105,8 @@ URI
               authPort = Nothing
             }
         ),
-    uriPath = Nothing,
+    uriPath = [],
+    uriTrailingSlash = False,
     uriQuery = [],
     uriFragment = Nothing
   }
@@ -133,7 +135,8 @@ URI
               authPort = Nothing
             }
         ),
-    uriPath = Nothing,
+    uriPath = [],
+    uriTrailingSlash = False,
     uriQuery = [],
     uriFragment = Nothing
   }
