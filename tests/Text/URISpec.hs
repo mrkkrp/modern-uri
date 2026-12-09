@@ -8,7 +8,7 @@ import Control.Exception (SomeException, displayException, throwIO)
 import Control.Monad
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isDigit, isHexDigit)
+import Data.Char (isAscii, isDigit, isHexDigit)
 import Data.Either (isLeft, isRight)
 import Data.Hashable (hash)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -101,10 +101,17 @@ spec = do
           s = TE.encodeUtf8 "что-то"
       URI.mkURIBs s `shouldThrow` (== URI.ParseExceptionBs b)
   describe "parser and parserBs" $
-    modifyMaxSuccess (const 10000) $
+    modifyMaxSuccess (const 10000) $ do
       it "agree on what looks like a URI reference" $
         forAll uriLike $ \s ->
           (URI.mkURI s :: Maybe URI) `shouldBe` URI.mkURIBs (TE.encodeUtf8 s)
+      it "report the same errors on ASCII input" $
+        forAll (uriLike `suchThat` T.all isAscii) $ \s ->
+          either
+            errorBundlePretty
+            (const "")
+            (parse uripBs "" (TE.encodeUtf8 s))
+            `shouldBe` either errorBundlePretty (const "") (parse urip "" s)
   describe "emptyURI" $ do
     it "parsing of empty input produces emptyURI" $
       URI.mkURI "" `shouldReturn` URI.emptyURI
@@ -448,7 +455,6 @@ spec = do
           ( mconcat
               [ utoks "foo%f0bar",
                 etok 37,
-                etok 45,
                 etok 46,
                 elabel "unreserved character",
                 elabel "host that can be decoded as UTF-8"

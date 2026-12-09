@@ -98,8 +98,8 @@ parser            1342408       1539305  relative path
 parser            1157608       1446980  scheme
 parser            2381608       2833893  trailing slash
 parser            2788016       3404850  username
-parserBs          2167224       2273627  IPv4
-parserBs          2167224       2273715  IPv4 out of range
+parserBs          2044824       2211467  IPv4
+parserBs          2044824       2211554  IPv4 out of range
 parserBs          1985616       2368336  IPv6
 parserBs          2392808       2843137  IPv6 full
 parserBs          1268016       1258370  IPv6 loopback
@@ -109,33 +109,33 @@ parserBs          1694416       2080149  IPv6 with IPv4
 parserBs          1850416       2123019  IPvFuture
 parserBs          1734416       1847427  absolute path
 parserBs          1558424       1950873  custom scheme
-parserBs         10054432       9327169  delimiters
+parserBs          9954432       9277396  delimiters
 parserBs          1323192       1395483  dot segments
 parserBs           334432        283665  empty
-parserBs          1233600       1236450  empty host
-parserBs          2615216       2752003  empty pieces
-parserBs          1853624       2211676  encoded host
+parserBs          1212000       1227663  empty host
+parserBs          2515216       2705270  empty pieces
+parserBs          1694424       2137501  encoded host
 parserBs           972808        979670  escaped colon
-parserBs          3648808       3191746  fragment
-parserBs          4237576       3967651  full
-parserBs          1554424       1592507  host
-parserBs          2856024       3022254  hyphenated host
-parserBs          1244824       1585110  invalid IPv6
-parserBs          1908008       2207010  invalid UTF-8
-parserBs          1964808       2386561  invalid character
-parserBs          1600816       1500962  invalid percent-encoding
-parserBs         18923080      14437660  long
-parserBs         18584216      17773625  mkURIBs
-parserBs          6208792       5582969  mkURIBs failure
-parserBs          2616000       2801889  password
-parserBs          3936776       3670924  percent-encoded
-parserBs          1884000       2012797  port
-parserBs          5688776       4703093  query
+parserBs          3548808       3145205  fragment
+parserBs          4143176       3920671  full
+parserBs          1460024       1545247  host
+parserBs          2666424       2923512  hyphenated host
+parserBs          1214424       1566143  invalid IPv6
+parserBs          1808008       2154182  invalid UTF-8
+parserBs          1864808       2337409  invalid character
+parserBs          1500816       1450485  invalid percent-encoding
+parserBs         18800680      14365553  long
+parserBs         18212216      17584071  mkURIBs
+parserBs          5887192       5425940  mkURIBs failure
+parserBs          2493600       2738758  password
+parserBs          3836776       3622757  percent-encoded
+parserBs          1795200       1968664  port
+parserBs          5588776       4652662  query
 parserBs          2526408       1892271  query flags
 parserBs          1212800       1244113  relative path
 parserBs          1021608       1123353  scheme
-parserBs          2289616       2411892  trailing slash
-parserBs          2656816       2826900  username
+parserBs          2189616       2363241  trailing slash
+parserBs          2534416       2764251  username
 qq                1702400       3980721  fragment
 qq                2405336       5014106  host
 qq                1635200       3836334  password
