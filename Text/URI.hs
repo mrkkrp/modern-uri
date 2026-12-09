@@ -108,6 +108,13 @@ emptyURI =
 --
 -- The input you feed into the parsers must be a valid URI as per RFC 3986,
 -- that is, its components should be percent-encoded where necessary.
+--
+-- The parsers accept every URI reference of RFC 3986 that a 'URI' can
+-- represent, which leaves out those with percent-encoded bytes that are
+-- not UTF-8, since components are 'Data.Text.Text', with a host that
+-- percent-encodes an ASCII character 'mkHost' does not accept, and with a
+-- port that does not fit in 'Word'. They drop empty path segments, so
+-- @a\/\/b@ is read as @a\/b@.
 
 -- $rendering
 --

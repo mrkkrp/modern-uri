@@ -348,6 +348,11 @@ instance Arbitrary (RText 'Scheme) where
 -- encapsulated within square brackets, an IPv4 address in dotted-decimal
 -- form, or a registered name.
 --
+-- A registered name may hold unreserved characters, sub-delimiters, and any
+-- character that is not ASCII, but no other ASCII character, since RFC 3986
+-- does not let URI producers percent-encode ASCII characters in a host. A
+-- host that begins with @[@ is an IP literal.
+--
 -- This smart constructor performs normalization of valid hosts by
 -- converting them to lower case.
 --
@@ -541,7 +546,8 @@ arbHost =
             ]
       return ("v" ++ v ++ "." ++ xs)
     domainLabel = do
-      let g = arbitrary `suchThat` isUnreservedChar
+      let g =
+            arbitrary `suchThat` \x -> isUnreservedChar x || not (isAscii x)
       x <- g
       xs <-
         listOf $
