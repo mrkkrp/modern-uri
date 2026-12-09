@@ -99,14 +99,19 @@
   segment. So `https://example.com/` and `https://example.com`, as well as
   `http://a//b` and `http://a/b`, are now parsed into different URIs and
   rendered as they were, and `relativeTo` keeps the slash of results such
-  as `http://a/`. `mkPathPiece` now accepts the empty piece. [PR
+  as `http://a/`. `mkPathPiece` now accepts the empty piece. Where code
+  matched the old type, `Nothing` is now `[]` and `Just (slash, x :| xs)`
+  is `x : xs`, followed by an empty piece if `slash` is `True`. [PR
   112](https://github.com/mrkkrp/modern-uri/pull/112), [PR
   117](https://github.com/mrkkrp/modern-uri/pull/117).
 
-* The `uriPath` lens is now lawful. The `uriTrailingSlash` traversal is
-  removed, since a trailing slash is now the last segment of the path.
-  [PR 112](https://github.com/mrkkrp/modern-uri/pull/112), [PR
-  117](https://github.com/mrkkrp/modern-uri/pull/117).
+* The `uriPath` lens is now lawful. It focuses on the segments that
+  `uriPath` holds, so it views `http://a/b/` as `["b", ""]` rather than
+  `["b"]`, and setting it no longer keeps the trailing slash of the old
+  path. The `uriTrailingSlash` traversal is removed, since a trailing slash
+  is now the last segment of the path: whether that segment is empty tells
+  if there is one. [PR 112](https://github.com/mrkkrp/modern-uri/pull/112),
+  [PR 117](https://github.com/mrkkrp/modern-uri/pull/117).
 
 * `relativeTo` no longer takes the query of the base for the reference `/`.
   [PR 112](https://github.com/mrkkrp/modern-uri/pull/112).

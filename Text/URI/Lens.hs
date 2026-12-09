@@ -60,6 +60,10 @@ uriAuthority :: Lens' URI (Either Bool URI.Authority)
 uriAuthority f s = (\x -> s{URI.uriAuthority = x}) <$> f (URI.uriAuthority s)
 
 -- | 'URI' path lens.
+--
+-- __Note__: before version /1.0.0.0/ this lens focused on the non-empty
+-- segments of the path, while @uriTrailingSlash@ focused on whether the
+-- path ended with a slash, which is now an empty last segment.
 uriPath :: Lens' URI [RText 'PathPiece]
 uriPath f s = (\x -> s{URI.uriPath = x}) <$> f (URI.uriPath s)
 
