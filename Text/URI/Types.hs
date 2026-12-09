@@ -370,12 +370,12 @@ mkUsername :: MonadThrow m => Text -> m (RText 'Username)
 mkUsername = mkRText
 
 instance RLabel 'Username where
-  rcheck Proxy = not . T.null
+  rcheck Proxy = const True
   rnormalize Proxy = id
   rlabel Proxy = Username
 
 instance Arbitrary (RText 'Username) where
-  arbitrary = arbText' mkUsername
+  arbitrary = arbText mkUsername
 
 -- | Lift a 'Text' value into @'RText' 'Password'@.
 --

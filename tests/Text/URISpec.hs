@@ -206,14 +206,11 @@ spec = do
         `shouldThrow` (== RTextException Host ")something")
       URI.mkHost "some@thing"
         `shouldThrow` (== RTextException Host "some@thing")
-  describe "mkUsername" $ do
-    it "accepts valid usernames" $
-      property $ \txt ->
-        not (T.null txt) ==> do
-          username <- URI.mkUsername txt
-          URI.unRText username `shouldBe` txt
-    it "rejects invalid usernames" $
-      URI.mkUsername "" `shouldThrow` (== RTextException Username "")
+  describe "mkUsername" $
+    it "lifts any text into username" $
+      property $ \txt -> do
+        username <- URI.mkUsername txt
+        URI.unRText username `shouldBe` txt
   describe "mkPassword" $
     it "lifts any text into password" $
       property $ \txt -> do
@@ -745,9 +742,20 @@ parsing mk = do
     uri <- parsed (mk "http://example.com:/")
     fmap URI.authPort (uriAuthority uri) `shouldBe` Right Nothing
     URI.render uri `shouldBe` "http://example.com/"
+  it "accepts empty usernames"
+    $ forM_
+      [ ("http://@example.com/", Nothing),
+        ("http://:secret@example.com/", Just "secret")
+      ]
+    $ \(s, password) -> do
+      uri <- parsed (mk s)
+      username <- URI.mkUsername ""
+      expected <- traverse URI.mkPassword password
+      fmap URI.authUserInfo (uriAuthority uri)
+        `shouldBe` Right (Just (URI.UserInfo username expected))
+      URI.render uri `shouldBe` s
   it "rejects a path without a slash after the authority" $ do
     mk "http://example.com:80a" `shouldSatisfy` isLeft
-    mk "http://@example.com/" `shouldSatisfy` isLeft
   it "accepts the greatest port that fits in Word" $ do
     let port = show (maxBound :: Word)
     uri <- parsed (mk ("http://a:" <> T.pack port))

@@ -47,7 +47,6 @@ benchmarks =
       thrown . concat . replicate 100 $
         [ void (URI.mkScheme "1password"),
           void (URI.mkHost "exa mple.com"),
-          void (URI.mkUsername ""),
           void (URI.mkPathPiece ""),
           void (URI.mkQueryKey "")
         ]
