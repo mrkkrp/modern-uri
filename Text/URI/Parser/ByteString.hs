@@ -89,7 +89,7 @@ pAuthority = do
   void (string "//")
   authUserInfo <- optional pUserInfo
   authHost <- liftR "host" mkHost pHost
-  authPort <- optional (char 58 *> pPort)
+  authPort <- join <$> optional (char 58 *> optional pPort)
   return Authority{..}
 {-# INLINE pAuthority #-}
 

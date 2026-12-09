@@ -1,5 +1,9 @@
 ## Unreleased
 
+* The parsers now accept an empty port, as in `http://example.com:/`, and
+  leave it out like no port, as RFC 3986 recommends. [PR
+  116](https://github.com/mrkkrp/modern-uri/pull/116).
+
 * The ByteString parser no longer lists `'-'` among what it expects in a
   host, which it already covers as an unreserved character. [PR
   115](https://github.com/mrkkrp/modern-uri/pull/115).
