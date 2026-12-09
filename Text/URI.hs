@@ -33,6 +33,7 @@ module Text.URI
     makeAbsolute,
     isPathAbsolute,
     relativeTo,
+    appendPath,
     Authority (..),
     UserInfo (..),
     QueryParam (..),
@@ -218,6 +219,28 @@ relativeTo r base =
         (Left _, (absolute', ps')) ->
           t{uriAuthority = Left absolute', uriPath = ps'}
         (_, (_, ps')) -> t{uriPath = ps'}
+
+-- | @'appendPath' pieces uri@ appends path segments to the path of @uri@,
+-- taking all of it for a directory, unlike 'relativeTo', which replaces its
+-- last segment.
+--
+-- A trailing slash, which is an empty last segment, does not stay before
+-- the appended segments, and the query and the fragment stay as they are.
+--
+-- > base <- mkURI "https://example.org/pub?q=1"
+-- > pieces <- traverse mkPathPiece ["some", "subdir"]
+-- > render (appendPath pieces base)
+-- > -- "https://example.org/pub/some/subdir?q=1"
+--
+-- @since 1.0.0.0
+appendPath :: [RText 'PathPiece] -> URI -> URI
+appendPath [] uri = uri
+appendPath pieces uri = uri{uriPath = directory (uriPath uri) <> pieces}
+  where
+    directory ps =
+      case reverse ps of
+        x : xs | T.null (unRText x) -> reverse xs
+        _ -> ps
 
 ----------------------------------------------------------------------------
 -- Helpers

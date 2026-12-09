@@ -706,6 +706,30 @@ spec = do
             let scheme = URI.relativeTo reference base >>= uriScheme
             scheme `shouldSatisfy` isJust
 
+  describe "appendPath" $ do
+    it "appends path segments to the path"
+      $ forM_
+        [ ("http://a/pub", ["some", "dir"], "http://a/pub/some/dir"),
+          ("http://a/pub/", ["some", "dir"], "http://a/pub/some/dir"),
+          ("http://a", ["b"], "http://a/b"),
+          ("http://a/", ["b"], "http://a/b"),
+          ("http://a/b//", ["c"], "http://a/b//c"),
+          ("http://a/pub?q=1#f", ["b"], "http://a/pub/b?q=1#f"),
+          ("http://a/pub", ["b", ""], "http://a/pub/b/"),
+          ("http://a/pub/", [], "http://a/pub/"),
+          ("/", ["a"], "/a"),
+          ("a/b", ["c"], "a/b/c"),
+          ("", ["a:b"], "a%3Ab")
+        ]
+      $ \(s, segments, e) -> do
+        uri <- URI.mkURI s
+        pieces <- traverse URI.mkPathPiece segments
+        URI.render (URI.appendPath pieces uri) `shouldBe` e
+    it "appends in steps as at once" $
+      property $ \xs ys uri -> do
+        piece <- URI.mkPathPiece "a"
+        URI.appendPath ys (URI.appendPath (xs <> [piece]) uri)
+          `shouldBe` URI.appendPath (xs <> [piece] <> ys) uri
   describe "ParseException" $
     it "is displayed as its parse error" $
       case parse urip "" "что-то" of
