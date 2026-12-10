@@ -1,12 +1,8 @@
-{-# LANGUAGE ConstraintKinds #-}
 {-# LANGUAGE DataKinds #-}
-{-# LANGUAGE FlexibleContexts #-}
-{-# LANGUAGE KindSignatures #-}
+{-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE RecordWildCards #-}
-{-# LANGUAGE ScopedTypeVariables #-}
 
 -- |
 -- Module      :  Text.URI.Render
@@ -31,13 +27,9 @@ where
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
-import Data.Kind (Type)
 import Data.List (intersperse)
-import Data.Proxy
-import Data.Reflection
 import qualified Data.Semigroup as S
 import Data.String (IsString (..))
-import Data.Tagged
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -57,7 +49,7 @@ render = TL.toStrict . TLB.toLazyText . render'
 
 -- | Render a given 'URI' value as a 'TLB.Builder'.
 render' :: URI -> TLB.Builder
-render' x = equip TLB.decimal TLB.fromText (genericRender x)
+render' = genericRender
 
 -- | Render a given 'URI' value as a strict 'ByteString'.
 renderBs :: URI -> ByteString
@@ -65,8 +57,7 @@ renderBs = BL.toStrict . BB.toLazyByteString . renderBs'
 
 -- | Render a given 'URI' value as a 'BB.Builder'.
 renderBs' :: URI -> BB.Builder
-renderBs' x =
-  equip BB.wordDec (BB.byteString . TE.encodeUtf8) (genericRender x)
+renderBs' = genericRender
 
 -- | Render a given 'URI' value as a 'String'.
 --
@@ -78,48 +69,45 @@ renderStr = ($ []) . renderStr'
 --
 -- @since 0.0.2.0
 renderStr' :: URI -> ShowS
-renderStr' x =
-  toShowS $
-    equip (DString . showInt) (fromString . T.unpack) (genericRender x)
+renderStr' = toShowS . genericRender
 
 ----------------------------------------------------------------------------
--- Reflection stuff
+-- Output
 
-data Renders b = Renders
-  { rWord :: Word -> b,
-    rText :: Text -> b
-  }
+-- | What the renders produce.
+class (Monoid b, IsString b) => Output b where
+  -- | Render a number.
+  outputWord :: Word -> b
 
-equip ::
-  forall b.
-  (Word -> b) ->
-  (Text -> b) ->
-  (forall (s :: Type). Reifies s (Renders b) => Tagged s b) ->
-  b
-equip rWord rText f = reify Renders{..} $ \(Proxy :: Proxy s') ->
-  unTagged (f :: Tagged s' b)
+  -- | Render text, which is ASCII since it is spelled as in a URI.
+  outputText :: Text -> b
 
-renderWord ::
-  forall s b.
-  Reifies s (Renders b) =>
-  Word ->
-  Tagged s b
-renderWord = Tagged . rWord (reflect (Proxy :: Proxy s))
+instance Output TLB.Builder where
+  outputWord = TLB.decimal
+  {-# INLINE outputWord #-}
+  outputText = TLB.fromText
+  {-# INLINE outputText #-}
 
-renderText :: forall s b l. Reifies s (Renders b) => RText l -> Tagged s b
-renderText (RText _ spelling) =
-  Tagged (rText (reflect (Proxy :: Proxy s)) spelling)
+instance Output BB.Builder where
+  outputWord = BB.wordDec
+  {-# INLINE outputWord #-}
+  outputText = BB.byteString . TE.encodeUtf8
+  {-# INLINE outputText #-}
+
+instance Output DString where
+  outputWord = DString . showInt
+  {-# INLINE outputWord #-}
+  outputText = fromString . T.unpack
+  {-# INLINE outputText #-}
+
+renderText :: Output b => RText l -> b
+renderText (RText _ spelling) = outputText spelling
+{-# INLINE renderText #-}
 
 ----------------------------------------------------------------------------
 -- Generic render
 
-type Render a b =
-  forall (s :: Type).
-  (Semigroup b, Monoid b, IsString b, Reifies s (Renders b)) =>
-  a ->
-  Tagged s b
-
-genericRender :: Render URI b
+genericRender :: Output b => URI -> b
 genericRender uri@URI{..} =
   mconcat
     [ rJust rScheme uriScheme,
@@ -134,21 +122,21 @@ genericRender uri@URI{..} =
 rJust :: Monoid m => (a -> m) -> Maybe a -> m
 rJust = maybe mempty
 
-rScheme :: Render (RText 'Scheme) b
+rScheme :: Output b => RText 'Scheme -> b
 rScheme = (<> ":") . renderText
 {-# INLINE rScheme #-}
 
-rAuthority :: Render Authority b
+rAuthority :: Output b => Authority -> b
 rAuthority Authority{..} =
   mconcat
     [ "//",
       rJust rUserInfo authUserInfo,
       renderText authHost,
-      rJust ((":" <>) . renderWord) authPort
+      rJust ((":" <>) . outputWord) authPort
     ]
 {-# INLINE rAuthority #-}
 
-rUserInfo :: Render UserInfo b
+rUserInfo :: Output b => UserInfo -> b
 rUserInfo UserInfo{..} =
   mconcat
     [ renderText uiUsername,
@@ -157,7 +145,7 @@ rUserInfo UserInfo{..} =
     ]
 {-# INLINE rUserInfo #-}
 
-rAbsPathSlash :: Either Bool a -> Render [RText 'PathPiece] b
+rAbsPathSlash :: Output b => Either Bool a -> [RText 'PathPiece] -> b
 rAbsPathSlash (Right _) [] = mempty
 rAbsPathSlash (Right _) (_ : _) = "/"
 rAbsPathSlash (Left isAbsolute) ps
@@ -168,23 +156,23 @@ rAbsPathSlash (Left isAbsolute) ps
   | otherwise = mempty
 {-# INLINE rAbsPathSlash #-}
 
-rPath :: Render [RText 'PathPiece] b
+rPath :: Output b => [RText 'PathPiece] -> b
 rPath ps = mconcat (intersperse "/" (renderText <$> ps))
 {-# INLINE rPath #-}
 
-rQuery :: Render [QueryParam] b
+rQuery :: Output b => [QueryParam] -> b
 rQuery = \case
   [] -> mempty
   qs -> "?" <> mconcat (intersperse "&" (rQueryParam <$> qs))
 {-# INLINE rQuery #-}
 
-rQueryParam :: Render QueryParam b
+rQueryParam :: Output b => QueryParam -> b
 rQueryParam = \case
   QueryFlag flag -> renderText flag
   QueryParam k v -> renderText k <> "=" <> renderText v
 {-# INLINE rQueryParam #-}
 
-rFragment :: Render (RText 'Fragment) b
+rFragment :: Output b => RText 'Fragment -> b
 rFragment = ("#" <>) . renderText
 {-# INLINE rFragment #-}
 
