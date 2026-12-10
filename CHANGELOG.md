@@ -146,6 +146,11 @@
 
 ### Other
 
+* The package now requires GHC 9.10 or later, the oldest GHC it is tested
+  with. The lower bounds of its dependencies are the versions that come
+  with GHC 9.10.1 and, for the others, the oldest versions that build and
+  pass the tests with it.
+
 * `modern-uri` no longer depends on `reflection` and `tagged`. [PR
   121](https://github.com/mrkkrp/modern-uri/pull/121).
 
