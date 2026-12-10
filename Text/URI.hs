@@ -53,6 +53,7 @@ module Text.URI
     mkQueryValue,
     mkFragment,
     unRText,
+    rtextSpelling,
     RTextException (..),
 
     -- * Parsing

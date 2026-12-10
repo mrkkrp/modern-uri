@@ -29,6 +29,7 @@ module Text.URI.Lens
     queryFlag,
     queryParam,
     unRText,
+    rtextSpelling,
   )
 where
 
@@ -139,6 +140,13 @@ queryParam k f = traverse g
 -- | A getter that can project 'Text' from refined text values.
 unRText :: Getter (RText l) Text
 unRText = to URI.unRText
+
+-- | A getter that can project how refined text values are spelled in a
+-- URI.
+--
+-- @since 1.0.0.0
+rtextSpelling :: Getter (RText l) Text
+rtextSpelling = to URI.rtextSpelling
 
 ----------------------------------------------------------------------------
 -- Helpers

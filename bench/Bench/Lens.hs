@@ -44,13 +44,15 @@ benchmarks =
         "queryParam"
         (L.uriQuery . L.queryParam (key "q"))
         queryValue,
-      bench "unRText" (nf (fmap (toListOf pathPieces)) uris)
+      bench "unRText" (nf (fmap (toListOf pathPieces)) uris),
+      bench "rtextSpelling" (nf (fmap (toListOf spellings)) uris)
     ]
   where
     authority = L.uriAuthority . traverse
     userInfo = authority . L.authUserInfo . traverse
     query = L.uriQuery . traverse
     pathPieces = L.uriPath . traverse . L.unRText
+    spellings = L.uriPath . traverse . L.rtextSpelling
     scheme = mk URI.mkScheme "https"
     host = mk URI.mkHost "example.org"
     username = URI.mkUsername "admin"
