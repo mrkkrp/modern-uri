@@ -1,3 +1,4 @@
+{-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveGeneric #-}
@@ -8,6 +9,7 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TemplateHaskellQuotes #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- |
 -- Module      :  Text.URI.Types
@@ -62,7 +64,6 @@ import Data.Either (fromLeft)
 import Data.Hashable (Hashable)
 import Data.List (intercalate)
 import Data.Maybe (fromJust, isJust)
-import Data.Proxy
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Typeable (Typeable, cast)
@@ -331,39 +332,38 @@ data RTextLabel
 -- that by not exporting 'RLabel' and 'mkRText' (only specialized helpers
 -- like 'mkScheme').
 class RLabel (l :: RTextLabel) where
-  rcheck :: Proxy l -> Text -> Bool
+  -- | Whether the text is a valid value with the label.
+  rcheck :: Text -> Bool
 
   -- | Whether the text is normalized to lower case.
-  rlowerCase :: Proxy l -> Bool
-  rlowerCase Proxy = False
+  rlowerCase :: Bool
+  rlowerCase = False
 
   -- | Whether the smart constructors write a byte as it is rather than
   -- percent-encode it.
-  rliteral :: Proxy l -> Word8 -> Bool
+  rliteral :: Word8 -> Bool
 
   -- | Whether a space is written as a plus sign.
-  rspaceAsPlus :: Proxy l -> Bool
-  rspaceAsPlus Proxy = False
+  rspaceAsPlus :: Bool
+  rspaceAsPlus = False
 
-  rlabel :: Proxy l -> RTextLabel
+  -- | The label at the term level, which 'RTextException' reports.
+  rlabel :: RTextLabel
 
 -- | Construct a refined text value.
 mkRText :: forall m l. (MonadThrow m, RLabel l) => Text -> m (RText l)
 mkRText txt =
-  if rcheck lproxy txt
+  if rcheck @l txt
     then return (refine txt)
-    else throwM (RTextException (rlabel lproxy) txt)
-  where
-    lproxy = Proxy :: Proxy l
+    else throwM (RTextException (rlabel @l) txt)
 
 -- | Construct a refined text value without checking the text, which every
 -- text passes for some labels.
 refine :: forall l. RLabel l => Text -> RText l
 refine txt =
-  RText txt' (percentEncode (rliteral lproxy) (rspaceAsPlus lproxy) txt')
+  RText txt' (percentEncode (rliteral @l) (rspaceAsPlus @l) txt')
   where
-    lproxy = Proxy :: Proxy l
-    txt' = if rlowerCase lproxy then T.toLower txt else txt
+    txt' = if rlowerCase @l then T.toLower txt else txt
 
 -- | Construct a refined text value from text that a parser read, keeping
 -- its spelling.
@@ -378,18 +378,17 @@ parsedRText ::
   Text ->
   Maybe (RText l)
 parsedRText encodedHere mspelling txt =
-  if rcheck lproxy txt
+  if rcheck @l txt
     then Just $! RText txt' spelling
     else Nothing
   where
-    lproxy = Proxy :: Proxy l
-    txt' = if rlowerCase lproxy then T.toLower txt else txt
+    txt' = if rlowerCase @l then T.toLower txt else txt
     spelling = case mspelling of
       Nothing ->
-        if rspaceAsPlus lproxy && T.elem ' ' txt'
+        if rspaceAsPlus @l && T.elem ' ' txt'
           then T.map (\x -> if x == ' ' then '+' else x) txt'
           else txt'
-      Just s -> normalizeSpelling (rlowerCase lproxy) encodedHere s
+      Just s -> normalizeSpelling (rlowerCase @l) encodedHere s
 {-# INLINE parsedRText #-}
 
 -- | Lift a 'Text' value into @'RText' 'Scheme'@.
@@ -406,14 +405,14 @@ mkScheme :: MonadThrow m => Text -> m (RText 'Scheme)
 mkScheme = mkRText
 
 instance RLabel 'Scheme where
-  rcheck Proxy = ifMatches $ do
+  rcheck = ifMatches $ do
     void . satisfy $ \x ->
       isAscii x && isAlpha x
     skipMany . satisfy $ \x ->
       isAscii x && isAlphaNum x || x == '+' || x == '-' || x == '.'
-  rlowerCase Proxy = True
-  rliteral Proxy x = isUnreserved x || x == 43
-  rlabel Proxy = Scheme
+  rlowerCase = True
+  rliteral x = isUnreserved x || x == 43
+  rlabel = Scheme
 
 instance Arbitrary (RText 'Scheme) where
   arbitrary = arbScheme
@@ -437,11 +436,11 @@ mkHost :: MonadThrow m => Text -> m (RText 'Host)
 mkHost = mkRText
 
 instance RLabel 'Host where
-  rcheck Proxy = (ifMatches . void . pHost) False
-  rlowerCase Proxy = True
+  rcheck = (ifMatches . void . pHost) False
+  rlowerCase = True
   -- Only IP literals have colons and square brackets.
-  rliteral Proxy x = isUnreserved x || isDelim x || x `elem` [58, 91, 93]
-  rlabel Proxy = Host
+  rliteral x = isUnreserved x || isDelim x || x `elem` [58, 91, 93]
+  rlabel = Host
 
 instance Arbitrary (RText 'Host) where
   arbitrary = arbHost
@@ -458,9 +457,9 @@ mkUsername :: Text -> RText 'Username
 mkUsername = refine
 
 instance RLabel 'Username where
-  rcheck Proxy = const True
-  rliteral Proxy x = isUnreserved x || isDelim x
-  rlabel Proxy = Username
+  rcheck = const True
+  rliteral x = isUnreserved x || isDelim x
+  rlabel = Username
 
 instance Arbitrary (RText 'Username) where
   arbitrary = arbText mkUsername
@@ -477,9 +476,9 @@ mkPassword :: Text -> RText 'Password
 mkPassword = refine
 
 instance RLabel 'Password where
-  rcheck Proxy = const True
-  rliteral Proxy x = isUnreserved x || isDelim x || x == 58
-  rlabel Proxy = Password
+  rcheck = const True
+  rliteral x = isUnreserved x || isDelim x || x == 58
+  rlabel = Password
 
 instance Arbitrary (RText 'Password) where
   arbitrary = arbText mkPassword
@@ -496,9 +495,9 @@ mkPathPiece :: Text -> RText 'PathPiece
 mkPathPiece = refine
 
 instance RLabel 'PathPiece where
-  rcheck Proxy = const True
-  rliteral Proxy x = isUnreserved x || x == 58 || x == 64
-  rlabel Proxy = PathPiece
+  rcheck = const True
+  rliteral x = isUnreserved x || x == 58 || x == 64
+  rlabel = PathPiece
 
 instance Arbitrary (RText 'PathPiece) where
   arbitrary = arbText mkPathPiece
@@ -515,10 +514,10 @@ mkQueryKey :: Text -> RText 'QueryKey
 mkQueryKey = refine
 
 instance RLabel 'QueryKey where
-  rcheck Proxy = const True
-  rliteral Proxy x = isPChar isDelim' x || x == 47 || x == 63
-  rspaceAsPlus Proxy = True
-  rlabel Proxy = QueryKey
+  rcheck = const True
+  rliteral x = isPChar isDelim' x || x == 47 || x == 63
+  rspaceAsPlus = True
+  rlabel = QueryKey
 
 instance Arbitrary (RText 'QueryKey) where
   arbitrary = arbText mkQueryKey
@@ -535,10 +534,10 @@ mkQueryValue :: Text -> RText 'QueryValue
 mkQueryValue = refine
 
 instance RLabel 'QueryValue where
-  rcheck Proxy = const True
-  rliteral Proxy x = isPChar isDelim' x || x == 47 || x == 63
-  rspaceAsPlus Proxy = True
-  rlabel Proxy = QueryValue
+  rcheck = const True
+  rliteral x = isPChar isDelim' x || x == 47 || x == 63
+  rspaceAsPlus = True
+  rlabel = QueryValue
 
 instance Arbitrary (RText 'QueryValue) where
   arbitrary = arbText mkQueryValue
@@ -555,9 +554,9 @@ mkFragment :: Text -> RText 'Fragment
 mkFragment = refine
 
 instance RLabel 'Fragment where
-  rcheck Proxy = const True
-  rliteral Proxy x = isPChar isDelim x || x == 47 || x == 63
-  rlabel Proxy = Fragment
+  rcheck = const True
+  rliteral x = isPChar isDelim x || x == 47 || x == 63
+  rlabel = Fragment
 
 instance Arbitrary (RText 'Fragment) where
   arbitrary = arbText mkFragment
