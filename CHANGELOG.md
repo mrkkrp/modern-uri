@@ -146,6 +146,11 @@
 
 ### Other
 
+* The new `rtextSpelling` and its getter in `Text.URI.Lens` give how a
+  refined text value is spelled in a URI, along with `unRText`, which gives
+  its text, so that code that builds requests from a parsed `URI` can keep
+  its spelling. [PR 122](https://github.com/mrkkrp/modern-uri/pull/122).
+
 * The package now requires GHC 9.10 or later, the oldest GHC it is tested
   with. The lower bounds of its dependencies are the versions that come
   with GHC 9.10.1 and, for the others, the oldest versions that build and

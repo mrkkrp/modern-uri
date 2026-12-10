@@ -45,6 +45,7 @@ lens               148512        302553  authUserInfo
 lens                56352         87081  isPathAbsolute
 lens               117792        323861  queryFlag
 lens               136032        312049  queryParam
+lens               138432        223821  rtextSpelling
 lens               155552        296433  uiPassword
 lens               155552        296533  uiUsername
 lens               138432        223821  unRText

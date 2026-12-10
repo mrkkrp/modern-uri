@@ -47,6 +47,7 @@ module Text.URI.Types
     mkFragment,
     parsedRText,
     unRText,
+    rtextSpelling,
     RTextException (..),
 
     -- * Utils
@@ -564,6 +565,17 @@ instance Arbitrary (RText 'Fragment) where
 -- | Project a plain strict 'Text' value from a refined @'RText' l@ value.
 unRText :: RText l -> Text
 unRText (RText txt _) = txt
+
+-- | Project how a refined @'RText' l@ value is spelled in a URI: its text,
+-- percent-encoded where needed and normalized as RFC 3986 allows.
+--
+-- The renders write this spelling, save for the colons in the first segment
+-- of a relative-path reference, which they percent-encode since a colon
+-- there would make a scheme.
+--
+-- @since 1.0.0.0
+rtextSpelling :: RText l -> Text
+rtextSpelling (RText _ spelling) = spelling
 
 -- | The exception is thrown when a refined @'RText' l@ value cannot be
 -- constructed because the given 'Text' value is not correct.

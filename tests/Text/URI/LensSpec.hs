@@ -67,6 +67,10 @@ spec = do
     it "projects the text" $
       property $ \(x :: RText 'PathPiece) ->
         view L.unRText x `shouldBe` URI.unRText x
+  describe "rtextSpelling" $
+    it "projects the spelling" $
+      property $ \(x :: RText 'PathPiece) ->
+        view L.rtextSpelling x `shouldBe` URI.rtextSpelling x
 
 ----------------------------------------------------------------------------
 -- Helpers

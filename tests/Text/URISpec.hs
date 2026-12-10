@@ -753,6 +753,24 @@ spec = do
       show (uriPath encoded) `shouldBe` "[\"b;c\" spelled \"b%3Bc\"]"
       show (listToMaybe (uriPath encoded))
         `shouldBe` "Just (\"b;c\" spelled \"b%3Bc\")"
+  describe "rtextSpelling" $ do
+    it "spells text so that percent-decoding gives it back" $
+      property $ \txt ->
+        decoded (URI.rtextSpelling (URI.mkPathPiece txt)) `shouldBe` txt
+    it "percent-encodes what the component cannot hold as it is" $ do
+      URI.rtextSpelling (URI.mkPathPiece "a b;c@d") `shouldBe` "a%20b%3Bc@d"
+      URI.rtextSpelling (URI.mkQueryValue "a b=c") `shouldBe` "a+b%3Dc"
+      URI.rtextSpelling (URI.mkFragment "a b;c") `shouldBe` "a%20b;c"
+    it "keeps the spelling of a parsed component"
+      $ forM_
+        [ ("http://a/b;c", "b;c"),
+          ("http://a/b%3Bc", "b%3Bc"),
+          ("http://a/b%3bc", "b%3Bc"),
+          ("http://a/%7e", "~")
+        ]
+      $ \(s, spelling) -> do
+        uri <- URI.mkURI s
+        URI.rtextSpelling <$> uriPath uri `shouldBe` [spelling]
   describe "Hashable URI" $
     it "hashes equal URIs alike" $
       property $ \uri ->
