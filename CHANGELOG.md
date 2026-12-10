@@ -120,10 +120,12 @@
 
 ### Performance
 
-* The renders take 55–63% fewer instructions and allocate 27–49% less
+* The renders take 57–72% fewer instructions and allocate 30–60% less
   than in 0.3.6.1, since they write the spellings that components hold
-  rather than percent-encode the components each time. [PR
-  117](https://github.com/mrkkrp/modern-uri/pull/117).
+  rather than percent-encode the components each time, and they no longer
+  look up how to render through `reflection`. [PR
+  117](https://github.com/mrkkrp/modern-uri/pull/117), [PR
+  121](https://github.com/mrkkrp/modern-uri/pull/121).
 
 * The parsers allocate 7–10% less and take 1–5% fewer instructions than
   in 0.3.6.1: parsing IPv6 addresses and committing to user info only
@@ -143,6 +145,9 @@
   117](https://github.com/mrkkrp/modern-uri/pull/117).
 
 ### Other
+
+* `modern-uri` no longer depends on `reflection` and `tagged`. [PR
+  121](https://github.com/mrkkrp/modern-uri/pull/121).
 
 * `mkUsername`, `mkPassword`, `mkPathPiece`, `mkQueryKey`, `mkQueryValue`,
   and `mkFragment` now return `RText l` rather than `m (RText l)` in a
