@@ -1,4 +1,4 @@
-## Unreleased
+## Modern URI 1.0.0.0
 
 ### RFC 3986 conformance
 
@@ -188,13 +188,13 @@
   111](https://github.com/mrkkrp/modern-uri/pull/111), [PR
   113](https://github.com/mrkkrp/modern-uri/pull/113).
 
-## 0.3.6.1
+## Modern URI 0.3.6.1
 
 * Host now can contain unreserved characters rather than simply alpha
   numeric ones, which was against RFC 3986. [Issue
   73](https://github.com/mrkkrp/modern-uri/issues/73).
 
-## 0.3.6.0
+## Modern URI 0.3.6.0
 
 * Now colons are not escaped in paths, unless the `URI` in question is a
   URI-reference, in which case colons in the first path segment are escaped.
