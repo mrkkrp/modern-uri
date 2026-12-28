@@ -36,7 +36,7 @@ common shared
   build-depends:
     base >=4.20 && <5,
     bytestring >=0.12.1 && <0.13,
-    megaparsec >=9.5 && <10,
+    megaparsec >=9.5 && <11,
     text >=2.1.1 && <2.2,
 
   ghc-options:
