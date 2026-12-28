@@ -1,4 +1,4 @@
-## Unreleased
+## Modern URI 1.0.0.1
 
 * Works with Megaparsec 10. [PR
   123](https://github.com/mrkkrp/modern-uri/pull/123).
