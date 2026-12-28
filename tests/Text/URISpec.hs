@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
@@ -378,11 +379,13 @@ spec = do
           8
           ( mconcat
               [ utoks "foo%f0bar",
-                etok '%',
-                etok '.',
-                elabel "sub-delimiter",
-                elabel "unreserved character",
-                elabel "host that can be decoded as UTF-8"
+                elabel "host that can be decoded as UTF-8",
+                strayHints
+                  [ etok '%',
+                    etok '.',
+                    elabel "sub-delimiter",
+                    elabel "unreserved character"
+                  ]
               ]
           )
     it "reports usernames that are not UTF-8" $
@@ -391,10 +394,12 @@ spec = do
           7
           ( mconcat
               [ utoks "caf%C3",
-                etok '%',
-                elabel "sub-delimiter",
-                elabel "unreserved character",
-                elabel "username that can be decoded as UTF-8"
+                elabel "username that can be decoded as UTF-8",
+                strayHints
+                  [ etok '%',
+                    elabel "sub-delimiter",
+                    elabel "unreserved character"
+                  ]
               ]
           )
     it "reports passwords that are not UTF-8" $
@@ -403,11 +408,13 @@ spec = do
           12
           ( mconcat
               [ utoks "caf%C3",
-                etok '%',
-                etok ':',
                 elabel "password that can be decoded as UTF-8",
-                elabel "sub-delimiter",
-                elabel "unreserved character"
+                strayHints
+                  [ etok '%',
+                    etok ':',
+                    elabel "sub-delimiter",
+                    elabel "unreserved character"
+                  ]
               ]
           )
     it "rejects ports that do not fit in Word" $ do
@@ -475,11 +482,13 @@ spec = do
           8
           ( mconcat
               [ utoks "foo%f0bar",
-                etok 37,
-                etok 46,
-                elabel "sub-delimiter",
-                elabel "unreserved character",
-                elabel "host that can be decoded as UTF-8"
+                elabel "host that can be decoded as UTF-8",
+                strayHints
+                  [ etok 37,
+                    etok 46,
+                    elabel "sub-delimiter",
+                    elabel "unreserved character"
+                  ]
               ]
           )
     it "reports usernames that are not UTF-8" $
@@ -488,10 +497,12 @@ spec = do
           7
           ( mconcat
               [ utoks "caf%C3",
-                etok 37,
-                elabel "sub-delimiter",
-                elabel "unreserved character",
-                elabel "username that can be decoded as UTF-8"
+                elabel "username that can be decoded as UTF-8",
+                strayHints
+                  [ etok 37,
+                    elabel "sub-delimiter",
+                    elabel "unreserved character"
+                  ]
               ]
           )
     it "reports passwords that are not UTF-8" $
@@ -500,11 +511,13 @@ spec = do
           12
           ( mconcat
               [ utoks "caf%C3",
-                etok 37,
-                etok 58,
                 elabel "password that can be decoded as UTF-8",
-                elabel "sub-delimiter",
-                elabel "unreserved character"
+                strayHints
+                  [ etok 37,
+                    etok 58,
+                    elabel "sub-delimiter",
+                    elabel "unreserved character"
+                  ]
               ]
           )
     it "rejects ports that do not fit in Word" $ do
@@ -1041,12 +1054,12 @@ parsing mk = do
       URI.render uri `shouldBe` s
   it "keeps data URIs as they are"
     $ forM_
-      [ "data:image/gif;base64,R0lGODlhAQABAPAAAP///wAAACH5BAEAAAAALAAAAAAB\
-        \AAEAAAICRAEAOw==",
+      [ "data:image/gif;base64,R0lGODlhAQABAPAAAP///wAAACH5BAEAAAAALAAAAAAB"
+          <> "AAEAAAICRAEAOw==",
         "data:,A%20brief%20note",
         "data:text/plain;charset=utf-8,caf%C3%A9%20au%20lait",
-        "data:application/vnd-xxx-query,select_vcount,fcol_from_fieldtable\
-        \/local"
+        "data:application/vnd-xxx-query,select_vcount,fcol_from_fieldtable"
+          <> "/local"
       ]
     $ \s -> do
       uri <- parsed (mk s)
@@ -1525,6 +1538,15 @@ urip = URI.parser <* eof
 -- | A utility wrapper around 'URI.parserBs'.
 uripBs :: Parsec Void ByteString URI
 uripBs = URI.parserBs <* eof
+
+-- | Combine expected items that Megaparsec before 10.0.0 adds to an error
+-- reported at an offset other than the one where they were collected.
+strayHints :: Stream s => [ET s] -> ET s
+#if MIN_VERSION_megaparsec(10,0,0)
+strayHints _ = mempty
+#else
+strayHints = mconcat
+#endif
 
 -- | Expect that the given action constructs 'URI.RText' with certain text
 -- inside.

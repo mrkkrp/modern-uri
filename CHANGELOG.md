@@ -1,3 +1,8 @@
+## Unreleased
+
+* Works with Megaparsec 10. [PR
+  123](https://github.com/mrkkrp/modern-uri/pull/123).
+
 ## Modern URI 1.0.0.0
 
 ### RFC 3986 conformance
