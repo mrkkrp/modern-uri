@@ -17,10 +17,10 @@ compiler ghc 9.14.2
 processor AMD Ryzen AI 9 HX 370 w/ Radeon 890M
 
 # group         allocated  instructions  benchmark
-arbitrary         2742600       6344529  Authority
+arbitrary         2740680       6347081  Authority
 arbitrary         1524560       3801602  QueryParam
 arbitrary         1057432       2594241  RText Fragment
-arbitrary         1411616       3055727  RText Host
+arbitrary         1409472       3057425  RText Host
 arbitrary         1062720       2601515  RText Password
 arbitrary         1082728       2614845  RText PathPiece
 arbitrary         1059232       2639292  RText QueryKey
@@ -60,91 +60,91 @@ lift              1349576       3179276  RText
 lift              6712752      15607249  URI
 lift              6712752      15607273  URI liftTyped
 lift               247616        566739  UserInfo
-parser            2180024       2754720  IPv4
-parser            2180024       2754721  IPv4 out of range
-parser            1926416       2574591  IPv6
-parser            2308808       3089097  IPv6 full
-parser            1319232       1410633  IPv6 loopback
-parser            1507232       1773571  IPv6 prefix
-parser            1222432       1278926  IPv6 unspecified
-parser            1744016       2401174  IPv6 with IPv4
-parser            2032816       2468680  IPvFuture
-parser            2044000       2405087  absolute path
-parser            1716824       2495849  custom scheme
-parser           10151232      10870703  delimiters
-parser            1511192       1782998  dot segments
-parser             346432        265526  empty
-parser            1425616       1488857  empty host
-parser            2688824       3170669  empty pieces
-parser            3165536       4808423  encoded host
-parser            1190400       1649487  escaped colon
-parser            3713608       3815759  fragment
-parser            4368784       4812576  full
-parser            1508032       1813920  host
-parser            2689624       3546123  hyphenated host
-parser            1402424       3767658  invalid IPv6
-parser            1919208       2478969  invalid UTF-8
-parser            2024016       3798805  invalid character
-parser            1665632       2082675  invalid percent-encoding
-parser           18887120      17728233  long
-parser           19469936      21964699  mkURI
-parser            6520000       7634297  mkURI failure
-parser            2653600       3386960  password
-parser            4527184       5247138  percent-encoded
-parser            1886392       2371663  port
-parser            5673576       5500175  query
-parser            2942416       2454274  query flags
-parser            1426408       1736527  relative path
-parser            1220008       1507428  scheme
-parser            2399216       2912245  trailing slash
-parser            2742408       3567636  username
-parserBs          1934424       2195564  IPv4
-parserBs          1934424       2195564  IPv4 out of range
-parserBs          1671224       2101360  IPv6
-parserBs          2025608       2585074  IPv6 full
-parserBs          1166432       1156330  IPv6 loopback
-parserBs          1310416       1453467  IPv6 prefix
-parserBs          1076032       1048730  IPv6 unspecified
-parserBs          1500824       1934876  IPv6 with IPv4
-parserBs          1790432       2060086  IPvFuture
-parserBs          1780008       1877165  absolute path
-parserBs          1459224       1937375  custom scheme
-parserBs          9552832       9463418  delimiters
-parserBs          1331192       1419388  dot segments
-parserBs           313632        237167  empty
-parserBs          1251200       1221795  empty host
-parserBs          2426424       2690294  empty pieces
-parserBs          2827160       4037600  encoded host
-parserBs          1023208       1238440  escaped colon
-parserBs          3400000       3141280  fragment
-parserBs          3903984       3869676  full
-parserBs          1349616       1484688  host
-parserBs          2428016       2884762  hyphenated host
-parserBs          1238424       3515141  invalid IPv6
-parserBs          1682408       2010743  invalid UTF-8
-parserBs          1834408       3401936  invalid character
-parserBs          1478416       1687139  invalid percent-encoding
-parserBs         17331864      14537439  long
-parserBs         17533968      18013137  mkURIBs
-parserBs          5772792       6165007  mkURIBs failure
-parserBs          2320000       2707784  password
-parserBs          4035192       4296776  percent-encoded
-parserBs          1673600       1886034  port
-parserBs          5239976       4642053  query
-parserBs          2756016       2114931  query flags
-parserBs          1240808       1341961  relative path
-parserBs          1055208       1141974  scheme
-parserBs          2126424       2359966  trailing slash
-parserBs          2384016       2770550  username
+parser            2165624       2765627  IPv4
+parser            2165624       2765627  IPv4 out of range
+parser            1918416       2594756  IPv6
+parser            2300808       3107145  IPv6 full
+parser            1311232       1429790  IPv6 loopback
+parser            1499232       1795285  IPv6 prefix
+parser            1214432       1307258  IPv6 unspecified
+parser            1736016       2426129  IPv6 with IPv4
+parser            2024816       2503824  IPvFuture
+parser            2012800       2421521  absolute path
+parser            1713624       2501941  custom scheme
+parser           10122432      10912376  delimiters
+parser            1485592       1802609  dot segments
+parser             343232        272002  empty
+parser            1405616       1504613  empty host
+parser            2646424       3199683  empty pieces
+parser            3151136       4815259  encoded host
+parser            1182400       1655895  escaped colon
+parser            3694408       3819829  fragment
+parser            4334384       4845625  full
+parser            1499232       1822845  host
+parser            2675224       3557443  hyphenated host
+parser            1396824       3781220  invalid IPv6
+parser            1904808       2484525  invalid UTF-8
+parser            2009616       3810480  invalid character
+parser            1651232       2091792  invalid percent-encoding
+parser           18792720      17796287  long
+parser           19347376      22092395  mkURI
+parser            6472800       7689083  mkURI failure
+parser            2634400       3405797  password
+parser            4497584       5230978  percent-encoded
+parser            1866392       2388333  port
+parser            5642376       5535806  query
+parser            2927216       2475722  query flags
+parser            1412808       1751908  relative path
+parser            1216808       1513836  scheme
+parser            2373616       2933412  trailing slash
+parser            2720008       3586764  username
+parserBs          1960024       2220818  IPv4
+parserBs          1960024       2220818  IPv4 out of range
+parserBs          1707224       2134592  IPv6
+parserBs          2061608       2623535  IPv6 full
+parserBs          1202432       1194966  IPv6 loopback
+parserBs          1346416       1490945  IPv6 prefix
+parserBs          1112032       1082199  IPv6 unspecified
+parserBs          1536824       1967925  IPv6 with IPv4
+parserBs          1822432       2102661  IPvFuture
+parserBs          1818408       1921522  absolute path
+parserBs          1482424       1953648  custom scheme
+parserBs          9612032       9508729  delimiters
+parserBs          1366392       1452301  dot segments
+parserBs           336032        249808  empty
+parserBs          1280000       1258912  empty host
+parserBs          2468024       2741770  empty pieces
+parserBs          2852760       4059526  encoded host
+parserBs          1050408       1258712  escaped colon
+parserBs          3429600       3167690  fragment
+parserBs          3966384       3927041  full
+parserBs          1372016       1503668  host
+parserBs          2453616       2916111  hyphenated host
+parserBs          1267224       3537912  invalid IPv6
+parserBs          1708008       2029583  invalid UTF-8
+parserBs          1860008       3424247  invalid character
+parserBs          1503216       1709252  invalid percent-encoding
+parserBs         17515064      14693983  long
+parserBs         17792048      18251864  mkURIBs
+parserBs          5879192       6267856  mkURIBs failure
+parserBs          2362400       2744894  password
+parserBs          4080792       4340297  percent-encoded
+parserBs          1702400       1916772  port
+parserBs          5310376       4701060  query
+parserBs          2810416       2151141  query flags
+parserBs          1271208       1370715  relative path
+parserBs          1078408       1157622  scheme
+parserBs          2158424       2395221  trailing slash
+parserBs          2423216       2805603  username
 qq                2512000       6057851  fragment
-qq                3668128       8066103  host
+qq                3666784       8068325  host
 qq                2377600       5772551  password
 qq                2501992       6021562  pathPiece
 qq                2479200       5979626  queryKey
 qq                2464400       5988322  queryValue
 qq                2574592       6144097  scheme
-qq                7924672      17696565  uri
-qq                8289720      18684005  uri pattern
+qq                7918544      17701534  uri
+qq                8283592      18689342  uri pattern
 qq                2517600       6060507  username
 render             168832        310942  IPv4
 render             168832        310942  IPv4 out of range
@@ -179,39 +179,39 @@ render            1342808       2780420  render'
 render             131232        233560  scheme
 render             253632        485541  trailing slash
 render             219232        420834  username
-renderBs           636808        484268  IPv4
-renderBs           636808        484184  IPv4 out of range
-renderBs           637600        490456  IPv6
-renderBs           632000        467254  IPv6 full
-renderBs           625624        468212  IPv6 loopback
-renderBs           627208        468154  IPv6 prefix
-renderBs           625624        468334  IPv6 unspecified
-renderBs           628808        467667  IPv6 with IPv4
-renderBs           627208        467182  IPvFuture
-renderBs           815184        848943  absolute path
-renderBs           594424        382971  custom scheme
-renderBs           827208        889236  delimiters
-renderBs           763184        749440  dot segments
-renderBs           521632        243713  empty
-renderBs           675200        569012  empty host
+renderBs           636808        484330  IPv4
+renderBs           636808        484674  IPv4 out of range
+renderBs           637600        489768  IPv6
+renderBs           632000        466698  IPv6 full
+renderBs           625624        468075  IPv6 loopback
+renderBs           627208        469538  IPv6 prefix
+renderBs           625624        468027  IPv6 unspecified
+renderBs           628808        467311  IPv6 with IPv4
+renderBs           627208        467037  IPvFuture
+renderBs           815184        848648  absolute path
+renderBs           594424        383178  custom scheme
+renderBs           827208        889717  delimiters
+renderBs           763184        749309  dot segments
+renderBs           521632        243426  empty
+renderBs           675200        569155  empty host
 renderBs           843208        913595  empty pieces
-renderBs           635192        467056  encoded host
-renderBs           646400        517279  escaped colon
-renderBs           674416        565647  fragment
-renderBs           879152       1011856  full
+renderBs           635192        468642  encoded host
+renderBs           646400        517082  escaped colon
+renderBs           674416        565779  fragment
+renderBs           879152       1011694  full
 renderBs           596816        404605  host
-renderBs           630400        467585  hyphenated host
+renderBs           630400        468891  hyphenated host
 renderBs          1759112       2877041  long
-renderBs           696808        613888  password
-renderBs           813624        861838  percent-encoded
-renderBs           690416        608631  port
+renderBs           696808        613643  password
+renderBs           813624        862187  percent-encoded
+renderBs           690416        608349  port
 renderBs           929568       1127467  query
-renderBs           746400        729041  query flags
-renderBs           667208        551889  relative path
+renderBs           746400        729429  query flags
+renderBs           667208        551820  relative path
 renderBs          1740856       3785533  renderBs'
 renderBs           587208        377081  scheme
-renderBs           724800        665636  trailing slash
-renderBs           711976        634734  username
+renderBs           724800        667067  trailing slash
+renderBs           711976        634614  username
 renderStr          532832        598323  IPv4
 renderStr          532832        598323  IPv4 out of range
 renderStr          603232        762768  IPv6
@@ -252,11 +252,11 @@ resolution        1417632       2783954  relativeTo normal
 resolution        1048432       2168900  relativeTo other bases
 resolution         202432        383701  relativeTo relative base
 rtext              327784        830644  mkFragment
-rtext             4738032       6480425  mkHost
-rtext             4500136       7434386  mkHost IPv6
-rtext             6448032       9479704  mkHost IPvFuture
-rtext             3688032       3388212  mkHost failure
-rtext             6193976       9739461  mkHost unicode
+rtext             4714032       6488252  mkHost
+rtext             4508136       7503582  mkHost IPv6
+rtext             6456032       9601807  mkHost IPvFuture
+rtext             3680032       3410290  mkHost failure
+rtext             6169976       9752007  mkHost unicode
 rtext              429048       1146592  mkPassword
 rtext              253192        603557  mkPathPiece
 rtext              801984       1655670  mkQueryKey
